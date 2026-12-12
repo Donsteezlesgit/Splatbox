@@ -53,6 +53,7 @@ class T:
 async def open_page(br,site,name,path="",w=900,h=560):
     ctx=await br.new_context(viewport={"width":w,"height":h},screen={"width":w,"height":h},accept_downloads=True); pg=await ctx.new_page()
     t=T(pg,name); t.ctx=ctx
+    await ctx.add_init_script("try{sessionStorage.setItem('sb.launched','splats')}catch(e){}")
     pg.on("pageerror",lambda e:t.errs.append("PAGEERR "+str(e)))
     pg.on("console",lambda m: t.errs.append(m.text) if m.type=="error" else None)
     await pg.goto(site.url+path+"index.html"); await pg.wait_for_timeout(800)

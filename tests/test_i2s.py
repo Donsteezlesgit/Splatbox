@@ -29,6 +29,7 @@ JPG=base64.b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////
 
 async def desk(br,site,fx,mode="ok"):
     ctx=await br.new_context(viewport={"width":1440,"height":900},screen={"width":1440,"height":900}); await ctx.add_init_script(STUB)
+    await ctx.add_init_script("try{sessionStorage.setItem('sb.launched','splats')}catch(e){}")
     pg=await ctx.new_page(); t=T(pg,"i2s"); t.ctx=ctx
     pg.on("pageerror",lambda e:t.errs.append("PAGEERR "+str(e)))
     pg.on("console",lambda m: t.errs.append(m.text) if m.type=="error" else None)

@@ -54,6 +54,7 @@ async def run(br,site,fx):
     if not any(x[0].startswith("queue:") for x in results) or r.returncode not in (0,1): results.append(("queue tests ran",False,(r.stdout+r.stderr)[-300:]))
     # ---- app side
     ctx=await br.new_context(viewport={"width":1000,"height":640},screen={"width":1000,"height":640}); await ctx.add_init_script(STUB)
+    await ctx.add_init_script("try{sessionStorage.setItem('sb.launched','splats')}catch(e){}")
     pg=await ctx.new_page(); t=T(pg,"inbox"); t.ctx=ctx; ok=t.ok
     pg.on("pageerror",lambda e:t.errs.append("PAGEERR "+str(e))); pg.on("console",lambda m: t.errs.append(m.text) if m.type=="error" else None)
     await pg.goto(site.url+"index.html"); await t.wait(1500)

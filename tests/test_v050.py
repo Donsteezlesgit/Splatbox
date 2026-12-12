@@ -40,7 +40,7 @@ async def pages(br,site,fx):
     async def sections(page):
         await t.ev(f"openTool('{page}')"); await t.wait(100)
         return await t.ev("[].map.call(document.querySelectorAll('#popB .sechb'),function(b){return b.dataset.sec}).join()")
-    ok("Add: Bring in, Lights, Camera",(await sections("add"))=="add,addlight,addcam")
+    ok("Add: Bring in, Lights, Camera",(await sections("add"))=="add,addshape,addlight,addcam")
     ok("Look: Colour, Look, Lens, Depth and effects (no depth of field)",(await sections("look"))=="colour,looks,lens,fx")
     ok("Scene: Light the splats, Display, Free view, Grids and axes",(await sections("scene"))=="lighting,display,freeview,helpers")
     ok("File: File, Capture, History",(await sections("file"))=="file,capture,hist")

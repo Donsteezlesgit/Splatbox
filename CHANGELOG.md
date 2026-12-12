@@ -1,6 +1,12 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 061 (not released yet)
+- New: **launcher**. Splatbox opens on two choices, Splats Editor (everything as before) and Pre-viz Editor. "Switch editor" on the home screen goes back to it. The choice is remembered for the tab.
+- New: **Pre-viz Editor, first step**. Pre-viz projects have their own home list. Add > Shapes adds a box, plane, cylinder, sphere or a hollow room, sized in metres (Shape size panel: width, height, depth, colour). Shapes save with the project, duplicate and undo like other objects.
+- New: **scene file** (.previz.json): plain text of the shapes, lights and cameras (metres, Y up). Save it from Add > Shapes, hand it to Claude, then "Open scene file" on the Pre-viz home. It always opens as a new project. Splats and imported models are not stored in it.
+- Not done yet: video on surfaces, a projector object, audio, walkthrough export, kit list.
+
 ## Version 060
 - New: **Alt + drag duplicates**. In the viewport, hold Alt and drag a Move, Rotate or Scale handle: a copy is left where the object was and you carry on dragging the new one. In the Objects list, hold Alt and drag a row: the copy lands where you drop it. Undo removes the copy.
 - Duplicate (right-click in the list) now works on lights, cameras and 3D models too, not only splats. Animation keys are not copied.

@@ -446,19 +446,38 @@ html.ax-dys body{letter-spacing:.03em;word-spacing:.1em;line-height:1.6}
 #fdRead.on{opacity:1}
 /* V057: image to splat shows an error in the pane in the error colour */
 .note.bad{color:var(--bad)}
+
+/* V061: launcher + pre-viz */
+#launch{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--bg);padding:24px}
+#launch .lc{display:grid;grid-template-columns:repeat(2,minmax(0,270px));gap:16px;width:100%;max-width:580px}
+@media(max-width:600px){#launch .lc{grid-template-columns:1fr}}
+#launch .lc button{display:flex;flex-direction:column;justify-content:flex-start;border:1px solid var(--line);background:var(--sheet);color:var(--fg);border-radius:16px;padding:28px 20px;text-align:left;cursor:pointer;font:inherit;min-height:120px}
+#launch .lc button:hover,#launch .lc button:focus-visible{border-color:var(--accent)}
+#launch .lc button b{display:block;font-size:18px;margin-bottom:6px}
+#launch .lc button span{color:var(--mute);font-size:13px}
+#homeSwitch,#homeScene{display:inline-flex;align-items:center;gap:6px;padding:0 12px;width:auto;font-size:13px}
 </style>
 </head>
 <body>
+<div id="launch">
+  <div class="word"><i></i>Splatbox</div>
+  <div class="lc">
+    <button type="button" id="launchSplats"><b>Splats Editor</b><span>Your splat projects, as before.</span></button>
+    <button type="button" id="launchPreviz"><b>Pre-viz Editor</b><span>Plan a space: shapes, lights, cameras, a scene file to share.</span></button>
+  </div>
+</div>
 <div id="home">
   <div class="hbar">
     <div class="word"><i></i>Splatbox</div>
     <span class="hbtns"><span class="vwwrap"><button class="ico" id="homeAx" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Reading and motion options"><b class="aa" aria-hidden="true">Aa</b></button><div class="vwmenu axmenu" id="axMenu" role="menu" hidden></div></span>
+    <button class="ico" id="homeSwitch" type="button" aria-label="Switch editor"><span>Switch editor</span></button>
+    <button class="ico" id="homeScene" type="button" aria-label="Open a scene file" hidden><span>Open scene file</span></button>
     <button class="ico" id="homeBackup" type="button" aria-label="Back up all projects"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
     <button class="ico" id="homeImport" type="button" aria-label="Import a backup file"><svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></button>
     <button class="ico" id="homeNew" type="button" aria-label="New project"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New project</span></button></span>
   </div>
   <div class="hscroll" id="hscroll">
-    <h2>Projects</h2>
+    <h2 id="hh2">Projects</h2>
     <div class="fbar" id="fbar" hidden></div>
     <div class="fbar" id="ibar" hidden></div>
     <p class="empty" id="emptyMsg" hidden>No projects yet. Start a new project to get an empty 3D space, then add splats, models, photo scans or a photo from the menus.</p>
@@ -556,6 +575,7 @@ html.ax-dys body{letter-spacing:.03em;word-spacing:.1em;line-height:1.6}
 <input id="i2sIn" type="file" accept="image/*" hidden>
 <input id="multiIn" type="file" accept="image/*" multiple hidden>
 <input id="cubeIn" type="file" accept=".cube,text/plain" hidden>
+<input id="sceneIn" type="file" accept=".json,application/json" hidden>
 <input id="objPly" type="file" accept=".ply,.spz" hidden>
 <input id="objPhoto" type="file" accept="image/*" multiple hidden>
 <input id="projIn" type="file" accept=".splatbox" multiple hidden>
@@ -1107,7 +1127,7 @@ function applyRec(o,r){
   if(r.pos)o.pos=r.pos.slice();if(r.R)o.R=r.R.slice();if(r.scl)o.scl=r.scl;if(r.vis!=null)o.vis=!!r.vis;if(r.locked)o.locked=true;
   if(r.st)o.st=Object.assign({},r.st);
   if(r.crop)o.crop=Object.assign(newCrop(),r.crop);if(r.name)o.name=r.name;if(r.color)o.color=r.color;if(r.inten!=null)o.inten=r.inten;if(r.lx)o.lx=Object.assign({},r.lx);
-  if(r.mask)o.maskRle=r.mask;if(r.blob)o.blob=r.blob;if(r.fmt)o.fmt=r.fmt;if(r.id)o.id=r.id;if(r.fov)o.fov=r.fov;if(r.fdist)o.fdist=r.fdist;if(r.dof)o.dof=Object.assign({},r.dof);
+  if(r.mask)o.maskRle=r.mask;if(r.blob)o.blob=r.blob;if(r.fmt)o.fmt=r.fmt;if(r.id)o.id=r.id;if(r.prim)o.prim=Object.assign({},r.prim);if(r.fov)o.fov=r.fov;if(r.fdist)o.fdist=r.fdist;if(r.dof)o.dof=Object.assign({},r.dof);
   return o;
 }
 function mat4mul(a,b){var o=new Float32Array(16),i,j,k,s;for(i=0;i<4;i++)for(j=0;j<4;j++){s=0;for(k=0;k<4;k++)s+=a[k*4+i]*b[j*4+k];o[j*4+i]=s}return o}
@@ -1406,7 +1426,9 @@ function drawMeshes(V,Pm,eye){
     gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);gl.vertexAttribDivisor(2,0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);
     lightU(u,Lt,"[0]",o);gl.uniformMatrix4fv(u.uM,false,objModel(o));
+    if(m.cull)gl.enable(gl.CULL_FACE);
     gl.drawElements(gl.TRIANGLES,m.ni,gl.UNSIGNED_INT,0);
+    if(m.cull)gl.disable(gl.CULL_FACE);
   });
   gl.disableVertexAttribArray(2);gl.useProgram(prog);dotsStale=true;
 }
@@ -2195,9 +2217,10 @@ var ICON={
   camera:'<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/>',
   export:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
-var EDIT_T={add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1};
+var EDIT_T={addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
 var TOOLS=[["add","Bring in"],["addlight","Lights"],["addcam","Camera"],["colour","Colour"],["looks","Look"],["lens","Lens"],["fx","Depth and effects"],["lighting","Light the splats"],["display","Display"],["freeview","Free view"],["helpers","Grids and axes"],["file","File"],["capture","Capture"],["hist","History"],["objects","Transform"],["ofx","Object look"],["crop","Crop"],["select","Select"],["orient","Orient"],["lightobj","Light"],["camobj","Camera"],["dof","Depth of field"]];
-ICON.dof=ICON.depth;
+ICON.dof=ICON.depth;ICON.addshape=ICON.add;ICON.primobj=ICON.objects;
+TOOLS.push(["addshape","Shapes"],["primobj","Shape size"]);
 ICON.hist='<path d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.4L4 8"/><path d="M4 3v5h5M12 8v4l3 2"/>';ICON.fx=ICON.depth;ICON.ofx=ICON.colour;
 ICON.colour='<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>';
 ICON.lens='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v4M4 12h4M20 12h-4M12 20v-4"/>';
@@ -2212,9 +2235,9 @@ ICON.display='<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M
 ICON.capture='<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.2"/><path d="M8 7l1.5-3h5L16 7"/>';
 var rail=$("rail");
 /* V040: five groups. Each opens one panel with fold-open sections. */
-var GROUPS=[["add","Add",["add","addlight","addcam"],ICON.add],["look","Look",["colour","looks","lens","fx"],ICON.colour],["scene","Scene",["lighting","display","freeview","helpers"],ICON.display],["file","File",["file","capture","hist"],ICON.file]];
+var GROUPS=[["add","Add",["add","addshape","addlight","addcam"],ICON.add],["look","Look",["colour","looks","lens","fx"],ICON.colour],["scene","Scene",["lighting","display","freeview","helpers"],ICON.display],["file","File",["file","capture","hist"],ICON.file]];
 /* V050: clicking an object opens one page for its kind. These pages have no rail button. */
-var OGROUPS=[["o-splat","Splat",["objects","ofx","crop","select","orient"]],["o-mesh","Model",["objects"]],["o-light","Light",["lightobj"]],["o-camera","Camera",["camobj","dof"]]];
+var OGROUPS=[["o-splat","Splat",["objects","ofx","crop","select","orient"]],["o-mesh","Model",["objects","primobj"]],["o-light","Light",["lightobj"]],["o-camera","Camera",["camobj","dof"]]];
 var curGroup=null,LASTSEC={};
 /* V048: remember the open menu, which section is open in each menu, and whether the timeline is open, between visits (the panel and timeline sizes were already remembered). Phones only remember the section, so the sheet doesn't cover the view on launch. */
 /* V048: reading and motion options, kept on this device (not in the project) */
@@ -2265,7 +2288,7 @@ var SWATCH=["#0a0c0d","#1b2430","#2a1d17","#0e2a2c","#efece6","#ffffff"];
 function isLight(o){return o.kind==="sun"||o.kind==="point"||o.kind==="spot"}
 function isGeo(o){return o.kind==="splat"||o.kind==="mesh"}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function objKindLabel(o){return o.kind==="splat"?"splat":o.kind==="mesh"?"model":o.kind==="sun"?"sun":o.kind==="spot"?"spot":o.kind==="camera"?"camera":"light"}
+function objKindLabel(o){return o.kind==="splat"?"splat":o.kind==="mesh"?(o.prim?"shape":"model"):o.kind==="sun"?"sun":o.kind==="spot"?"spot":o.kind==="camera"?"camera":"light"}
 function objRow(o){
   var nm=o.name||"Object";
   return '<div class="orow" data-oid="'+o.id+'" aria-selected="'+(o===SEL)+'">'+
@@ -2392,6 +2415,8 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
+  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Shape size after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
+  primobj:function(){var o=SEL&&SEL.kind==="mesh"&&SEL.prim?SEL:null;if(!o)return '<p class="note">Pick a shape (Add, then Shapes) to set its size and colour.</p>';return '<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>'},
   addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div>'+(OBJS.some(isLight)?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
   lighting:function(){return sl("lit","Light the splats",0,1,0.05)+sl("amb","Ambient light",0,1,0.05)+'<p class="note">Splats have their lighting baked in. "Light the splats" estimates surface direction from each splat, so sun and point lights add a rough relight. At 0 your scan looks exactly as captured. 3D models are always lit. Add lights from the Add page.</p>'},
   lightobj:function(){
@@ -2440,6 +2465,8 @@ function syncObjFields(){
     if(k==="name")v=o.name;
     else if(k.length===2&&k[0]==="p")v=+o.pos[+k[1]].toFixed(3);
     else if(k.length===2&&k[0]==="r")v=+E[+k[1]].toFixed(1);
+    else if(/^z[whd]$/.test(k))v=o.prim?+o.prim[k[1]].toFixed(3):null;
+    else if(k==="zcol")v=o.prim?o.prim.color:"#9aa4ad";
     else if(k==="s")v=+o.scl.toFixed(3);
     else if(k==="cropOn"){el.checked=!!o.crop.on;return}
     else if(k==="cropInv"){el.checked=!!o.crop.inv;return}
@@ -2456,7 +2483,7 @@ function syncObjFields(){
 var objSaveT=0;
 function objRec(o){
   var r={id:o.id,kind:o.kind,name:o.name,pos:o.pos.slice(),R:o.R.slice(),scl:o.scl,vis:o.vis,crop:Object.assign({},o.crop)};
-  if(o.locked)r.locked=true;if(o.st&&Object.keys(o.st).length)r.st=Object.assign({},o.st);if(o.color)r.color=o.color;if(o.inten!=null)r.inten=o.inten;if(o.lx&&Object.keys(o.lx).length)r.lx=Object.assign({},o.lx);if(o.blob){r.blob=o.blob;r.fmt=o.fmt}if(o.gs&&o.gs.mask){var ml=maskRle(o.gs.mask);if(ml)r.mask=ml}if(o.kind==="camera"){r.fov=o.fov;r.fdist=o.fdist;if(o.dof&&Object.keys(o.dof).length)r.dof=Object.assign({},o.dof)}return r;
+  if(o.prim)r.prim=Object.assign({},o.prim);if(o.locked)r.locked=true;if(o.st&&Object.keys(o.st).length)r.st=Object.assign({},o.st);if(o.color)r.color=o.color;if(o.inten!=null)r.inten=o.inten;if(o.lx&&Object.keys(o.lx).length)r.lx=Object.assign({},o.lx);if(o.blob){r.blob=o.blob;r.fmt=o.fmt}if(o.gs&&o.gs.mask){var ml=maskRle(o.gs.mask);if(ml)r.mask=ml}if(o.kind==="camera"){r.fov=o.fov;r.fdist=o.fdist;if(o.dof&&Object.keys(o.dof).length)r.dof=Object.assign({},o.dof)}return r;
 }
 function persistObjs(){
   if(!cur)return;
@@ -2522,6 +2549,7 @@ function loadObjs(list){
   return (list||[]).reduce(function(pr,r){
     return pr.then(function(){
       if(r.kind==="splat"&&r.blob)return r.blob.arrayBuffer().then(function(ab){var raw=parsePly(ab);if(raw)addSplatObj(raw,r.name,r.blob,r)});
+      if(r.kind==="mesh"&&r.prim&&!r.blob){addPrimObj(r.prim,r.name,r);return}
       if(r.kind==="mesh"&&r.blob)return r.blob.arrayBuffer().then(function(ab){var m=parseMesh(ab,r.fmt);if(m)addMeshObj(m,r.name,r.blob,r.fmt,r)});
       if(r.kind==="sun"||r.kind==="point"||r.kind==="spot"){OBJS.push(applyRec(mkObj(r.kind,r.name),r))}
       if(r.kind==="camera"){OBJS.push(applyRec(mkCam(r.name),r))}
@@ -2657,6 +2685,8 @@ function objField(el){
     var f=function(q){var x=parseFloat($("popB").querySelector('[data-o="r'+q+'"]').value);return isFinite(x)?x:0};
     o.R=rFromEuler(f(0),f(1),f(2));
   }
+  else if(/^z[whd]$/.test(k)){n=parseFloat(v);if(o.prim&&isFinite(n)&&n>0.01){o.prim[k[1]]=Math.min(n,500);rebuildPrim(o)}}
+  else if(k==="zcol"){if(o.prim){o.prim.color=v;rebuildPrim(o)}}
   else if(k==="s"){n=parseFloat(v);if(n>0.01)o.scl=n}
   else if(k==="cropOn")o.crop.on=!!v;
   else if(k==="cropInv")o.crop.inv=!!v;
@@ -2683,6 +2713,8 @@ $("popB").addEventListener("click",function(e){
   if(a==="oAddSplat")$("objPly").click();
   else if(a==="oPhoto")$("objPhoto").click();
   else if(a==="oAddMesh")$("objMesh").click();
+  else if(a==="pAdd")addPrim(el.dataset.v);
+  else if(a==="pSave")saveSceneFile();
   else if(a==="oAddSun")addLight("sun");
   else if(a==="oAddPoint")addLight("point");
   else if(a==="oAddSpot")addLight("spot");
@@ -4579,7 +4611,8 @@ function prepPhoto(src){
   var pc=fitCanvas(src,1600),tc=fitCanvas(pc,360);
   return Promise.all([toBlob(pc,"image/jpeg",0.9),toBlob(tc,"image/jpeg",0.8)]).then(function(b){return {canvas:pc,photo:b[0],thumb:b[1]}});
 }
-function newSpaceRec(name){return {v:FORMAT,id:uid(),name:name||"Untitled space",kind:"space",created:Date.now(),updated:Date.now(),thumb:null,settings:Object.assign({},DEF),objs:[],timeline:{fps:30,tracks:{}}}}
+function newSpaceRec(name){var r=newSpaceRec0(name);if(APPMODE==="previz")r.type="previz";return r}
+function newSpaceRec0(name){return {v:FORMAT,id:uid(),name:name||"Untitled space",kind:"space",created:Date.now(),updated:Date.now(),thumb:null,settings:Object.assign({},DEF),objs:[],timeline:{fps:30,tracks:{}}}}
 function createSpace(name){
   var p=newSpaceRec(name);
   return dbPut(p).catch(function(){setStatus("Couldn't save to the device, so this project won't be kept.","warn")}).then(function(){return openSpace(p)}).then(function(){return p});
@@ -4687,9 +4720,9 @@ function renderHome(){
   add.addEventListener("click",function(){createSpace()});grid.appendChild(add);
   return fsRestore().then(dbAll).catch(function(){setStatus("Saved projects aren't available in this browser.","warn");return []}).then(function(list){
     renderFolderBar();
-    list=(list||[]).filter(function(p){return !PEND[p.id]}).sort(function(a,b){return b.updated-a.updated});
+    list=(list||[]).filter(function(p){return !PEND[p.id]&&((p.type==="previz")===(APPMODE==="previz"))}).sort(function(a,b){return b.updated-a.updated});
     $("emptyMsg").hidden=list.length>0;
-    if(!list.length){
+    if(!list.length&&APPMODE!=="previz"){
       var ex=document.createElement("button");ex.type="button";ex.className="card new";
       ex.innerHTML='<span>Try the example scene</span>';ex.addEventListener("click",makeExample);grid.appendChild(ex);
     }
@@ -5613,7 +5646,7 @@ function renderOutl(force){
   if(el.querySelector("input"))return;OUTL_SIG=sg;
   $("outlN").textContent=OBJS.length+(OBJS.length===1?" object":" objects");
   el.innerHTML=OBJS.length?OBJS.map(function(o){
-    return '<div class="orw'+(o===SEL?' sel':'')+(MSEL.indexOf(o)>=0?' msel':'')+(o.vis?'':' hid')+'" draggable="true" data-oid="'+o.id+'"><button type="button" data-oa="vis" aria-pressed="'+(!o.vis)+'" aria-label="'+(o.vis?'Hide':'Show')+' '+esc(o.name)+'" title="'+(o.vis?'Hide':'Show')+'">'+(o.vis?EYE_I:EYEX_I)+'</button><button type="button" data-oa="lock" aria-pressed="'+(!!o.locked)+'" aria-label="'+(o.locked?'Unlock':'Lock')+' '+esc(o.name)+'" title="Lock so it can\'t be picked or moved">'+LOCK_I+'</button><span class="on" title="Double-click to rename">'+esc(o.name)+'</span><span class="ok">'+(OKIND[o.kind]||o.kind)+'</span>'+(o.kind==="camera"?'<button type="button" data-oa="thru" aria-pressed="'+(THRU&&ACAM===o)+'" aria-label="Look through '+esc(o.name)+'" title="Look through this camera">'+CAM_I+'</button>':'')+'<button type="button" class="kd" data-kall="'+o.id+'" aria-label="Keyframe every setting of '+esc(o.name)+'" title="Keyframe every animatable setting of this object at the playhead. Click again when filled to remove them"></button><button type="button" data-oa="del" aria-label="Delete '+esc(o.name)+'" title="Delete this object">\u2715</button></div>';
+    return '<div class="orw'+(o===SEL?' sel':'')+(MSEL.indexOf(o)>=0?' msel':'')+(o.vis?'':' hid')+'" draggable="true" data-oid="'+o.id+'"><button type="button" data-oa="vis" aria-pressed="'+(!o.vis)+'" aria-label="'+(o.vis?'Hide':'Show')+' '+esc(o.name)+'" title="'+(o.vis?'Hide':'Show')+'">'+(o.vis?EYE_I:EYEX_I)+'</button><button type="button" data-oa="lock" aria-pressed="'+(!!o.locked)+'" aria-label="'+(o.locked?'Unlock':'Lock')+' '+esc(o.name)+'" title="Lock so it can\'t be picked or moved">'+LOCK_I+'</button><span class="on" title="Double-click to rename">'+esc(o.name)+'</span><span class="ok">'+(o.prim?"shape":(OKIND[o.kind]||o.kind))+'</span>'+(o.kind==="camera"?'<button type="button" data-oa="thru" aria-pressed="'+(THRU&&ACAM===o)+'" aria-label="Look through '+esc(o.name)+'" title="Look through this camera">'+CAM_I+'</button>':'')+'<button type="button" class="kd" data-kall="'+o.id+'" aria-label="Keyframe every setting of '+esc(o.name)+'" title="Keyframe every animatable setting of this object at the playhead. Click again when filled to remove them"></button><button type="button" data-oa="del" aria-label="Delete '+esc(o.name)+'" title="Delete this object">\u2715</button></div>';
   }).join(""):'<p class="note" style="padding:8px 10px">Nothing here yet. Add a splat, model, light or camera.</p>';
   mergeBtn();
 }
@@ -5675,7 +5708,7 @@ function orderBy(ids){OBJS=ids.map(findObj).filter(Boolean).concat(OBJS.filter(f
 /* duplicate a splat: same file, same look, nudged to the side, placed just above the original */
 function dupObj(o,opt){
   opt=opt||{};
-  if(!o||((o.kind==="splat"||o.kind==="mesh")&&!o.blob))return;
+  if(!o||((o.kind==="splat"||o.kind==="mesh")&&!o.blob&&!o.prim))return;
   var ids0=OBJS.map(function(x){return x.id}),rec=objRec(o);delete rec.id;rec.name=(o.name||"Object").slice(0,34)+" copy";if(!opt.here)rec.pos=[o.pos[0]+0.4*(o.scl||1),o.pos[1],o.pos[2]];
   var before=OBJS.length;if(!opt.quiet)busy(true,"Duplicating…");
   loadObjs([rec]).then(function(){
@@ -5980,6 +6013,125 @@ $("dbgCopy").addEventListener("click",function(){
 });
 dbgSync();
 
+/* ---------- V061: Pre-viz Editor. A shape is a "mesh" object with o.prim (size in metres), built here and saved inside the project record, no file. ---------- */
+var APPMODE="splats";
+var PRIM_TYPES=[["box","Box"],["plane","Plane"],["cylinder","Cylinder"],["sphere","Sphere"],["room","Room"]];
+var PRIM_DEF={box:{w:1,h:1,d:1,color:"#7d8791"},plane:{w:2,h:1.2,d:0.01,color:"#bfc3c8"},cylinder:{w:0.6,h:1.2,d:0.6,color:"#7d8791"},sphere:{w:1,h:1,d:1,color:"#7d8791"},room:{w:10,h:3,d:8,color:"#8c9197"}};
+function hexRGB(h){var m=/^#?([0-9a-f]{6})$/i.exec(h||"");var n=m?parseInt(m[1],16):0x9aa4ad;return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+function primMesh(pr){
+  var w=Math.max(0.01,+pr.w||1),h=Math.max(0.01,+pr.h||1),d=Math.max(0.01,+pr.d||1),c=hexRGB(pr.color),t=pr.t,e=[w/2,h/2,d/2],P=[],N=[],I=[],i,j;
+  function vtx(x,y,z,nx,ny,nz){P.push(x,y,z);N.push(nx,ny,nz);return P.length/3-1}
+  function face(n,u,v){
+    var k=P.length/3,q=[[-1,-1],[1,-1],[1,1],[-1,1]];
+    q.forEach(function(s){vtx((n[0]+s[0]*u[0]+s[1]*v[0])*e[0],(n[1]+s[0]*u[1]+s[1]*v[1])*e[1],(n[2]+s[0]*u[2]+s[1]*v[2])*e[2],n[0],n[1],n[2])});
+    I.push(k,k+1,k+2,k,k+2,k+3);
+  }
+  if(t==="box"||t==="room"){
+    face([1,0,0],[0,1,0],[0,0,1]);face([-1,0,0],[0,0,1],[0,1,0]);face([0,1,0],[0,0,1],[1,0,0]);
+    face([0,-1,0],[1,0,0],[0,0,1]);face([0,0,1],[1,0,0],[0,1,0]);face([0,0,-1],[0,1,0],[1,0,0]);
+  }else if(t==="plane"){
+    face([0,0,1],[1,0,0],[0,1,0]);for(i=0;i<N.length;i++)if(i%3===2)N[i]=1;
+  }else if(t==="cylinder"){
+    var seg=32,rx=w/2,rz=d/2,k0;
+    for(i=0;i<seg;i++){
+      var a0=i/seg*Math.PI*2,a1=(i+1)/seg*Math.PI*2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+      k0=P.length/3;
+      vtx(c0*rx,-e[1],s0*rz,c0,0,s0);vtx(c1*rx,-e[1],s1*rz,c1,0,s1);vtx(c1*rx,e[1],s1*rz,c1,0,s1);vtx(c0*rx,e[1],s0*rz,c0,0,s0);
+      I.push(k0,k0+3,k0+2,k0,k0+2,k0+1);
+      k0=P.length/3;vtx(0,e[1],0,0,1,0);vtx(c0*rx,e[1],s0*rz,0,1,0);vtx(c1*rx,e[1],s1*rz,0,1,0);I.push(k0,k0+2,k0+1);
+      k0=P.length/3;vtx(0,-e[1],0,0,-1,0);vtx(c0*rx,-e[1],s0*rz,0,-1,0);vtx(c1*rx,-e[1],s1*rz,0,-1,0);I.push(k0,k0+1,k0+2);
+    }
+  }else{
+    var la=14,lo=28;
+    for(i=0;i<=la;i++){var th=i/la*Math.PI,st=Math.sin(th),ct=Math.cos(th);
+      for(j=0;j<=lo;j++){var ph=j/lo*Math.PI*2,x=st*Math.cos(ph),z=st*Math.sin(ph),y=ct;
+        var nx=x/e[0],ny=y/e[1],nz=z/e[2],nl=Math.hypot(nx,ny,nz)||1;vtx(x*e[0],y*e[1],z*e[2],nx/nl,ny/nl,nz/nl)}}
+    for(i=0;i<la;i++)for(j=0;j<lo;j++){var a=i*(lo+1)+j,b=a+lo+1;I.push(a,a+1,b,a+1,b+1,b)}
+  }
+  var room=t==="room";
+  if(room){for(i=0;i<N.length;i++)N[i]=-N[i];for(i=0;i+2<I.length;i+=3){var tmp=I[i+1];I[i+1]=I[i+2];I[i+2]=tmp}}
+  var nv=P.length/3,data=new Float32Array(nv*10),mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  for(i=0;i<nv;i++){
+    var X=P[i*3],Y=P[i*3+1],Z=P[i*3+2]+ZC,o=i*10;
+    data[o]=X;data[o+1]=Y;data[o+2]=Z;data[o+3]=N[i*3];data[o+4]=N[i*3+1];data[o+5]=N[i*3+2];data[o+6]=c[0];data[o+7]=c[1];data[o+8]=c[2];data[o+9]=1;
+    if(X<mn[0])mn[0]=X;if(Y<mn[1])mn[1]=Y;if(Z<mn[2])mn[2]=Z;if(X>mx[0])mx[0]=X;if(Y>mx[1])mx[1]=Y;if(Z>mx[2])mx[2]=Z;
+  }
+  return {data:data,idx:Uint32Array.from(I),ni:I.length,nv:nv,cull:room,ext:{x0:mn[0],x1:mx[0],y0:mn[1],y1:mx[1],z0:mn[2],z1:mx[2]}};
+}
+function addPrimObj(pr,name,rec){
+  var o=applyRec(mkObj("mesh",name),rec||{name:name});o.prim=Object.assign({},pr);
+  o.mesh=primMesh(o.prim);uploadMesh(o.mesh);OBJS.push(o);return o;
+}
+function rebuildPrim(o){if(!o||!o.prim)return;if(o.mesh)freeMesh(o.mesh);o.mesh=primMesh(o.prim);uploadMesh(o.mesh);dirty=true}
+function addPrim(t){
+  var def=PRIM_DEF[t];if(!def)return null;
+  var pr=Object.assign({t:t},def),lab=(PRIM_TYPES.filter(function(x){return x[0]===t})[0]||[t,t])[1];
+  var n=OBJS.filter(function(x){return x.prim&&x.prim.t===t}).length+1,k=OBJS.filter(function(x){return x.prim&&x.prim.t!=="room"}).length;
+  var o=addPrimObj(pr,lab+" "+n);
+  o.pos=[t==="room"?0:k*1.2,pr.h/2,0];
+  afterAdd(o,"Added "+o.name+". Its size is in metres: open Shape size.");
+  if(t==="room"){TG=[0,pr.h/2,0];zoom=Math.max(1,Math.max(pr.w,pr.d)*0.9/1.95)}
+  dirty=true;return o;
+}
+/* scene file: shapes, lights and cameras as plain text (metres, Y up). Splats and imported models are not stored in it. */
+function r3(x){return +(+x).toFixed(3)}
+function sceneJSON(){
+  var objs=[];
+  OBJS.forEach(function(o){
+    var b={id:o.id,name:o.name,position:o.pos.map(r3),rotationDeg:eulerOf(o.R).map(function(x){return +(+x).toFixed(2)}),visible:!!o.vis};
+    if(o.kind==="mesh"&&o.prim){b.type=o.prim.t;b.size=[r3(o.prim.w),r3(o.prim.h),r3(o.prim.d)];b.colour=o.prim.color;b.scale=r3(o.scl||1)}
+    else if(isLight(o)){b.type="light";b.light=o.kind;b.colour=o.color||"#ffffff";b.intensity=o.inten;if(o.lx&&Object.keys(o.lx).length)b.options=Object.assign({},o.lx)}
+    else if(isCam(o)){b.type="camera";b.fov=o.fov||50}
+    else{b.type=o.kind==="splat"?"splat":"model";b.note="not stored in the scene file"}
+    objs.push(b);
+  });
+  return {format:"previz-scene",version:1,name:(cur&&cur.name)||"Pre-viz",units:"metres",up:"Y",objects:objs};
+}
+function saveSceneFile(){
+  var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz";
+  saveBlob(new Blob([JSON.stringify(j,null,2)],{type:"application/json"}),nm+".previz.json");
+  setStatus("Saved a scene file: "+j.objects.filter(function(x){return x.type!=="splat"&&x.type!=="model"}).length+" objects, metres, Y up.","ok");
+}
+function num3(a,d){var o=[],i;for(i=0;i<3;i++){var v=a&&+a[i];o.push(isFinite(v)?v:d[i])}return o}
+function sceneRecs(j){
+  if(!j||j.format!=="previz-scene"||!Array.isArray(j.objects))throw new Error("This isn't a Splatbox scene file.");
+  var recs=[],skipped=0;
+  j.objects.forEach(function(b){
+    if(!b||typeof b!=="object")return;
+    var pos=num3(b.position,[0,0,0]),rot=num3(b.rotationDeg,[0,0,0]),name=String(b.name||b.type||"Object").slice(0,40);
+    var base={id:uid(),name:name,pos:pos,R:rFromEuler(rot[0],rot[1],rot[2]),scl:1,vis:b.visible!==false,crop:newCrop()};
+    if(PRIM_DEF[b.type]){
+      var sz=num3(b.size,[PRIM_DEF[b.type].w,PRIM_DEF[b.type].h,PRIM_DEF[b.type].d]).map(function(x){return clamp(x,0.01,500)});
+      base.kind="mesh";base.scl=clamp(+b.scale||1,0.02,60);base.prim={t:b.type,w:sz[0],h:sz[1],d:sz[2],color:/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:PRIM_DEF[b.type].color};recs.push(base);
+    }else if(b.type==="light"&&(b.light==="sun"||b.light==="point"||b.light==="spot")){
+      base.kind=b.light;base.color=/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:"#ffffff";base.inten=isFinite(+b.intensity)?+b.intensity:1;if(b.options&&typeof b.options==="object")base.lx=Object.assign({},b.options);recs.push(base);
+    }else if(b.type==="camera"){base.kind="camera";base.fov=clamp(+b.fov||50,4,170);recs.push(base)}
+    else skipped++;
+  });
+  return {recs:recs,skipped:skipped};
+}
+function openSceneFile(file){
+  return file.text().then(function(txt){
+    var r=sceneRecs(JSON.parse(txt)),nm=String((JSON.parse(txt).name)||file.name.replace(/\.previz\.json$|\.json$/i,"")||"Scene").slice(0,34)+" (from file)";
+    var p=newSpaceRec(nm);p.type="previz";p.objs=r.recs;
+    return dbPut(p).then(function(){return openSpace(p)}).then(function(){setStatus("Opened "+r.recs.length+" objects as a new project"+(r.skipped?" ("+r.skipped+" skipped).":"."),"ok")});
+  }).catch(function(err){setStatus(err&&err.message?err.message:"Couldn't read that file.","bad")});
+}
+$("sceneIn").addEventListener("change",function(){var f=this.files&&this.files[0];this.value="";if(f)openSceneFile(f)});
+$("homeScene").addEventListener("click",function(){$("sceneIn").click()});
+function setAppMode(m,noRender){
+  APPMODE=m==="previz"?"previz":"splats";
+  try{sessionStorage.setItem("sb.launched",APPMODE)}catch(_){}
+  $("launch").hidden=true;
+  $("homeScene").hidden=APPMODE!=="previz";
+  $("hh2").textContent=APPMODE==="previz"?"Pre-viz projects":"Projects";
+  $("emptyMsg").textContent=APPMODE==="previz"?"No pre-viz projects yet. Start a new project, then add a room, shapes, lights and cameras from the Add menu. Or open a scene file.":"No projects yet. Start a new project to get an empty 3D space, then add splats, models, photo scans or a photo from the menus.";
+  if(!noRender)renderHome();
+}
+$("launchSplats").addEventListener("click",function(){setAppMode("splats")});
+$("launchPreviz").addEventListener("click",function(){setAppMode("previz")});
+$("homeSwitch").addEventListener("click",function(){$("launch").hidden=false});
+(function(){var m=null;try{m=sessionStorage.getItem("sb.launched")}catch(_){}if(m==="splats"||m==="previz")setAppMode(m,true)})();
 /* ---------- start ---------- */
 $("toast").addEventListener("click",function(){setStatus("")});$("toastH").addEventListener("click",function(){setStatus("")});
 $("gmBtn").addEventListener("click",function(){gmCycle()});

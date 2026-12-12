@@ -9,4 +9,4 @@ render-export     render td spz fx
 scan-photo        photo scan sortworker overlap i2s
 undo-selection    undo select
 beta-copy         beta
-core              core roundtrip
+core              core roundtrip previz
