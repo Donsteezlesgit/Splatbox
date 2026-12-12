@@ -106,6 +106,18 @@ async def run(br,site,fx):
     ok("the video walk-around has no errors",not errs,errs[:3])
     await v2.close()
     await pg.set_input_files("#objPic","/tmp/quad.png"); await t.wait(500)
+    # coverage readout
+    await t.ev("OBJS.forEach(function(o){if(isProj(o))SEL=o});openTool('lightobj');0"); await t.wait(700)
+    cv=await t.ev("$('pjCov')?$('pjCov').textContent:''")
+    ok("coverage shows the throw distance",("Throw distance 8.50 m" in cv),cv)
+    ok("and the picture size on the wall",("5.31 x 2.99 m" in cv),cv)
+    ok("and says it hits square-on, with only the box's shadow spilling",("square-on" in cv and "14% of the picture spills" in cv),cv)
+    ok("and a rough lux figure",("About 189 lux" in cv and "dim room" in cv),cv)
+    await t.ev("(function(){var s=addPrim('plane');s.prim.w=1;s.prim.h=1;rebuildPrim(s);s.pos=[0,1.6,-2];s.name='Screen';OBJS.forEach(function(o){if(isProj(o))SEL=o});openTool('lightobj');})();0"); await t.wait(700)
+    cv=await t.ev("$('pjCov').textContent")
+    ok("a small screen in the way: coverage is measured on it",("on Screen" in cv and "Throw distance 5.50 m" in cv),cv)
+    ok("and most of the picture spills past it",("spills off this surface" in cv),cv)
+    await t.ev("OBJS=OBJS.filter(function(o){return o.name!=='Screen'});OBJS.forEach(function(o){if(isProj(o)){o.R=rotFromTo([0,1,0],[0,0,1]);SEL=o}});openTool('lightobj');0"); await t.wait(500)
     # saved with the project
     await t.ev("OBJS.forEach(function(o){if(isProj(o))SEL=o});persistObjs();0")
     await t.ev("saveNow().then(function(){return idbAll()}).then(function(a){var r=a.filter(function(x){return x.id===cur.id})[0];var o=r.objs.filter(function(o){return o.pj})[0];window.__pb=o.blob?o.blob.size+':'+o.fmt:'none'});0"); await t.wait(700)
