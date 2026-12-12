@@ -7080,9 +7080,10 @@ $("popB").addEventListener("click",function(e){
 });
 /* V062: the Pre-viz editor hides the splat-only tools (Bring in splats and photos, Look, Light the splats, Display render modes) */
 var PVHIDE={add:1,looks:1,colour:1,lens:1,fx:1,lighting:1,display:1},GROUPS0=GROUPS.map(function(g){return g.slice(0,2).concat([g[2].slice()],g.slice(3))});
+var PVONLY={sliders:1,notes:1,measure:1};
 function pvTrim(on){
   GROUPS.forEach(function(g,i){
-    var keep=on?GROUPS0[i][2].filter(function(t){return !PVHIDE[t]}):GROUPS0[i][2].slice();
+    var keep=GROUPS0[i][2].filter(function(t){return on?!PVHIDE[t]:!PVONLY[t]});
     g[2].length=0;keep.forEach(function(t){g[2].push(t)});
     var b=rail.children[i];if(b)b.style.display=(on&&!keep.length)?"none":"";
     if(LASTSEC[g[0]]&&keep.indexOf(LASTSEC[g[0]])<0)delete LASTSEC[g[0]];
@@ -7100,6 +7101,7 @@ function setAppMode(m,noRender){
 $("launchSplats").addEventListener("click",function(){setAppMode("splats")});
 $("launchPreviz").addEventListener("click",function(){setAppMode("previz")});
 $("homeSwitch").addEventListener("click",function(){$("launch").hidden=false});
+pvTrim(false);
 (function(){var m=null;try{m=sessionStorage.getItem("sb.launched")}catch(_){}if(m==="splats"||m==="previz")setAppMode(m,true)})();
 /* ---------- start ---------- */
 $("toast").addEventListener("click",function(){setStatus("")});$("toastH").addEventListener("click",function(){setStatus("")});
