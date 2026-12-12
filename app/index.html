@@ -580,6 +580,7 @@ html.ax-dys body{letter-spacing:.03em;word-spacing:.1em;line-height:1.6}
 <input id="objPhoto" type="file" accept="image/*" multiple hidden>
 <input id="projIn" type="file" accept=".splatbox" multiple hidden>
 <input id="objMesh" type="file" accept=".glb,.gltf,.obj" hidden>
+<input id="objPic" type="file" accept="image/*,video/*,.mp4,.webm,.mov" hidden>
 <script>
 (function(){
 "use strict";
@@ -1131,6 +1132,41 @@ function pjRect(o,d){
   [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(q){k.push([cn[0]+B.right[0]*q[0]*w/2+B.up[0]*q[1]*h/2,cn[1]+B.right[1]*q[0]*w/2+B.up[1]*q[1]*h/2,cn[2]+B.right[2]*q[0]*w/2+B.up[2]*q[1]*h/2])});
   return {c:cn,k:k,w:w,h:h,up:B.up,right:B.right,aim:B.aim};
 }
+/* V061: a picture on a projector. The file is o.blob (saved with the project, o.fmt = its extension); the playing copy is in PJM. */
+var PJM={},PJBL=null;
+function pjKind(b,fmt){return (b&&/^video\//.test(b.type||""))||/^(mp4|webm|mov|m4v|ogv)$/i.test(fmt||"")?"video":"image"}
+function pjStart(b,fmt){
+  var m={blob:b,kind:pjKind(b,fmt),ready:false,tex:null,url:URL.createObjectURL(b),el:null,w:0,h:0,up:false,ct:-1};
+  if(m.kind==="video"){var v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";
+    v.addEventListener("loadeddata",function(){m.w=v.videoWidth;m.h=v.videoHeight;m.ready=true;try{v.play().catch(function(){})}catch(_){}dirty=true});v.src=m.url;m.el=v}
+  else{var im=new Image();im.onload=function(){m.w=im.naturalWidth;m.h=im.naturalHeight;m.ready=true;dirty=true};im.src=m.url;m.el=im}
+  return m;
+}
+function pjFree(m){try{if(m.kind==="video")m.el.pause();URL.revokeObjectURL(m.url);if(m.tex&&gl)gl.deleteTexture(m.tex)}catch(_){}}
+function pjMedia(o){
+  var m=PJM[o.id];
+  if(o.blob&&(!m||m.blob!==o.blob)){if(m)pjFree(m);m=PJM[o.id]=pjStart(o.blob,o.fmt)}
+  else if(!o.blob&&m){pjFree(m);delete PJM[o.id];m=null}
+  return m&&m.ready?m:null;
+}
+function pjActive(){var a=[];OBJS.forEach(function(o){if(a.length<2&&isProj(o)&&o.vis&&pjGet(o,"lum")>0){var m=pjMedia(o);if(m)a.push({o:o,m:m})}});return a}
+function pjTick(){
+  for(var id in PJM){var m=PJM[id];if(!findObj(id)){pjFree(m);delete PJM[id];continue}if(m.ready&&m.kind==="video"&&!m.el.paused)dirty=true}
+}
+function pjSetFile(o,f){
+  if(!f)return;var ext=((f.name||"").match(/\.([A-Za-z0-9]{1,5})$/)||[0,""])[1].toLowerCase();
+  if(!/^(image|video)\//.test(f.type||"")&&!/^(png|jpg|jpeg|webp|gif|mp4|webm|mov|m4v|ogv)$/.test(ext)){setStatus("Pick a picture (png, jpg, webp) or a video (mp4, webm).","err");return}
+  o.blob=f;o.fmt=ext||(/^video\//.test(f.type)?"mp4":"png");o.pj=o.pj||{};o.pj.file=String(f.name||"picture").slice(0,60);
+  persistObjs();dirty=true;openTool("lightobj",true);setStatus("Picture set on "+o.name+". It lands on shapes inside the beam.","ok");
+}
+function pjClearFile(o){delete o.blob;delete o.fmt;if(o.pj)delete o.pj.file;persistObjs();dirty=true;openTool("lightobj",true)}
+/* world -> projector clip space. Picture width at distance z is z/throw; lens shift moves the picture centre by shift * size. */
+function pjMat(o,n,f){
+  var B=pjBasis(o),W=worldOf(o),t=pjGet(o,"throw"),as=pjGet(o,"asp"),sx=pjGet(o,"shx"),sy=pjGet(o,"shy"),a=(f+n)/(f-n),c=-2*f*n/(f-n),i,R=B.right,U=B.up,A=B.aim;
+  var r0=[],r1=[],r3=A.slice();for(i=0;i<3;i++){r0.push(2*t*R[i]-2*sx*A[i]);r1.push(2*t*as*U[i]-2*sy*A[i])}
+  var r2=[a*A[0],a*A[1],a*A[2]],d=function(r){return -(r[0]*W[0]+r[1]*W[1]+r[2]*W[2])};
+  return new Float32Array([r0[0],r1[0],r2[0],r3[0],r0[1],r1[1],r2[1],r3[1],r0[2],r1[2],r2[2],r3[2],d(r0),d(r1),d(r2)+c,d(r3)]);
+}
 function lxTxt(k,v){return k==="cone"?Math.round(v)+"\u00b0":k==="range"?(v>0?(+v).toFixed(2):"none"):(+v).toFixed(2)}
 function lightAim(o){var l=Math.hypot(o.R[1],o.R[4],o.R[7])||1;return [-o.R[1]/l,-o.R[4]/l,-o.R[7]/l]}
 function mkObj(kind,name){if(OBJ_KINDS.indexOf(kind)<0){try{console.error("Unknown object kind: "+kind+". Add it to OBJ_KINDS, persistObjs and the tests.")}catch(_){}}return {id:uid(),kind:kind,name:name||kind,pos:[0,0,0],R:ident3(),scl:1,vis:true,crop:newCrop()}}
@@ -1424,15 +1460,22 @@ var SHGLSL="uniform mat4 uSM[2];uniform vec2 uSB[2];uniform highp sampler2DShado
 " float tx=uSB[sl].x*(uLP[i].w<0.5?1.0:length(uLP[i].xyz-wp));vec4 v=uSM[sl]*vec4(wp+n*tx*1.5,1.0);vec3 q=v.xyz/v.w*0.5+0.5;\n"+
 " if(q.x<0.0||q.x>1.0||q.y<0.0||q.y>1.0||q.z>1.0)return 1.0;q.z-=uSB[sl].y;float e=1.0/2048.0,a=0.0;\n"+
 " for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)a+=shTap(sl,vec3(q.xy+vec2(float(x),float(y))*e,q.z));return a/9.0;}\n";
+var PJGLSL="uniform mat4 uPJM[2];uniform vec4 uPJP[2];uniform vec2 uPJZ[2];uniform int uPJN;uniform sampler2D uPJT0;uniform sampler2D uPJT1;uniform highp sampler2DShadow uPJD0;uniform highp sampler2DShadow uPJD1;\n"+
+"float pjTap(int i,vec3 q){return i==0?texture(uPJD0,q):texture(uPJD1,q);}\n"+
+"vec3 pjAt(int i,vec3 wp,vec3 n0){vec4 c=uPJM[i]*vec4(wp,1.0);if(c.w<0.05)return vec3(0.0);vec3 nd=c.xyz/c.w;if(abs(nd.x)>1.0||abs(nd.y)>1.0)return vec3(0.0);\n"+
+" vec3 tl=uPJP[i].xyz-wp;float dist=length(tl);vec3 dl=tl/max(dist,0.001);float cs=dot(n0,dl);vec3 ns=cs>=0.0?n0:-n0;cs=abs(cs);if(cs<0.002)return vec3(0.0);\n"+
+" vec4 v=uPJM[i]*vec4(wp+ns*dist*0.004,1.0);vec3 q=v.xyz/v.w*0.5+0.5;float fz=uPJZ[i].y,nz=uPJZ[i].x;q.z-=fz*nz/((fz-nz)*v.w*v.w)*(0.02+0.05*(1.0-cs));\n"+
+" float e=1.0/2048.0,a=0.0;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)a+=pjTap(i,vec3(q.xy+vec2(float(x),float(y))*e,q.z));a/=9.0;\n"+
+" vec2 uv=nd.xy*0.5+0.5;vec3 col=(i==0?texture(uPJT0,uv):texture(uPJT1,uv)).rgb;return col*uPJP[i].w*cs*a;}\n";
 var MLG=LGLSL.replace("vec3 lightAt(",SHGLSL+"vec3 lightAt(").replace("L+=uLC[i]*k*at;","L+=uLC[i]*k*at*shadowF(i,wp,n);");
-var MFS="#version 300 es\nprecision highp float;precision highp int;in vec3 vN;in vec3 vW;in vec4 vC;uniform vec3 uCam;uniform vec3 uAmb;"+MLG+"out vec4 o;\n"+
-"void main(){vec3 n=normalize(vN);if(dot(n,uCam-vW)<0.0)n=-n;vec3 L=lightAt(n,vW,uAmb);\n"+
+var MFS="#version 300 es\nprecision highp float;precision highp int;in vec3 vN;in vec3 vW;in vec4 vC;uniform vec3 uCam;uniform vec3 uAmb;"+MLG+PJGLSL+"out vec4 o;\n"+
+"void main(){vec3 n=normalize(vN);vec3 g=n;if(dot(n,uCam-vW)<0.0)n=-n;vec3 L=lightAt(n,vW,uAmb);if(uPJN>0)L+=pjAt(0,vW,g);if(uPJN>1)L+=pjAt(1,vW,g);\n"+
 " o=vec4(vC.rgb*L,1.0);}";
 function initMesh(){
   if(MP)return MP!==-1;
   var pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,MVS));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,MFS));gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){MP=-1;try{console.error("mesh shader: "+gl.getProgramInfoLog(pr))}catch(_){}return false}
-  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]","uSM[0]","uSB[0]","uSh0","uSh1","uNS"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
+  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]","uSM[0]","uSB[0]","uSh0","uSh1","uNS","uPJM[0]","uPJP[0]","uPJZ[0]","uPJN","uPJT0","uPJT1","uPJD0","uPJD1"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
 }
 function uploadMesh(m){
   if(!GL2||!initMesh())return;
@@ -1441,7 +1484,7 @@ function uploadMesh(m){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);
 }
 function freeMesh(m){if(!m||!gl)return;try{if(m.vbo)gl.deleteBuffer(m.vbo);if(m.ibo)gl.deleteBuffer(m.ibo)}catch(_){}m.vbo=m.ibo=null}
-var SHS=2048,SHP=null,SHT=[null,null],SHF=[null,null],SHD=null;
+var SHS=2048,SHP=null,SHT=[null,null,null,null],SHF=[null,null,null,null],SHD=null;
 var SHVS="#version 300 es\nlayout(location=0) in vec3 aP;uniform mat4 uLVP;uniform mat4 uM;void main(){gl_Position=uLVP*uM*vec4(aP,1.0);}";
 var SHFS="#version 300 es\nprecision highp float;out vec4 o;void main(){o=vec4(1.0);}";
 function shTexNew(size){
@@ -1521,11 +1564,48 @@ function shBind(u){
   gl.activeTexture(gl.TEXTURE0);
   gl.uniformMatrix4fv(u["uSM[0]"],false,sm);gl.uniform2fv(u["uSB[0]"],sb);gl.uniform1i(u.uSh0,6);gl.uniform1i(u.uSh1,7);
 }
+var PJST=null;
+function pjPass(ms){
+  PJST=null;var act=pjActive();if(!act.length||!shInit())return;
+  var cast=ms.filter(function(o){return !o.mesh.cull&&o.mesh.vbo}),B=shBounds(ms),fb=gl.getParameter(gl.FRAMEBUFFER_BINDING),vp=gl.getParameter(gl.VIEWPORT),st=[];
+  gl.useProgram(SHP);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
+  act.forEach(function(a,k){
+    var W=worldOf(a.o),n=0.1,f=Math.hypot(W[0]-B.c[0],W[1]-B.c[1],W[2]-B.c[2])+B.r+1,L=pjMat(a.o,n,f);shSlot(2+k);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,SHF[2+k]);gl.viewport(0,0,SHS,SHS);gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(SHP.u.uLVP,false,L);
+    cast.forEach(function(m){
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.mesh.vbo);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);gl.vertexAttribDivisor(0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.mesh.ibo);gl.uniformMatrix4fv(SHP.u.uM,false,objModel(m));gl.drawElements(gl.TRIANGLES,m.mesh.ni,gl.UNSIGNED_INT,0);
+    });
+    st.push({vp:L,n:n,f:f,p:[W[0],W[1],W[2],clamp(pjGet(a.o,"lum")/3000,0,5)],m:a.m});
+  });
+  gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(vp[0],vp[1],vp[2],vp[3]);
+  PJST=st;
+}
+function pjTexUp(m){
+  if(!m.tex){m.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,m.tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);m.up=false}
+  gl.bindTexture(gl.TEXTURE_2D,m.tex);
+  if(m.kind==="video"&&m.el.readyState<2)return;
+  if(m.up&&(m.kind==="image"||m.el.currentTime===m.ct))return;
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m.el);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);m.up=true;m.ct=m.kind==="video"?m.el.currentTime:0;
+}
+function pjBind(u){
+  var M=new Float32Array(32),P=new Float32Array(8),Z=new Float32Array(4),st=PJST||[],k;
+  if(!PJBL){PJBL=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,PJBL);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]))}
+  for(k=0;k<2;k++){var s=st[k];
+    if(s){M.set(s.vp,k*16);P.set(s.p,k*4);Z[k*2]=s.n;Z[k*2+1]=s.f}
+    gl.activeTexture(gl.TEXTURE0+8+k);if(s)pjTexUp(s.m);else gl.bindTexture(gl.TEXTURE_2D,PJBL);
+    gl.activeTexture(gl.TEXTURE0+10+k);gl.bindTexture(gl.TEXTURE_2D,s?SHT[2+k]:SHD);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniformMatrix4fv(u["uPJM[0]"],false,M);gl.uniform4fv(u["uPJP[0]"],P);gl.uniform2fv(u["uPJZ[0]"],Z);gl.uniform1i(u.uPJN,st.length);
+  gl.uniform1i(u.uPJT0,8);gl.uniform1i(u.uPJT1,9);gl.uniform1i(u.uPJD0,10);gl.uniform1i(u.uPJD1,11);
+}
 function drawMeshes(V,Pm,eye){
   var ms=meshObjs();if(!ms.length||!initMesh())return;
   var Lt=lightsData(true),u=MP.u;
-  shPass(Lt,ms);
-  gl.useProgram(MP);shBind(u);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  shPass(Lt,ms);pjPass(ms);
+  gl.useProgram(MP);shBind(u);pjBind(u);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
   gl.uniformMatrix4fv(u.uV,false,V);gl.uniformMatrix4fv(u.uP,false,Pm);gl.uniform3f(u.uCam,eye[0],eye[1],eye[2]);
   gl.uniform3f(u.uAmb,S.amb,S.amb,S.amb);
   ms.forEach(function(o){
@@ -1848,7 +1928,7 @@ function loop(t){
   if(t-OUTL_T>180){OUTL_T=t;try{renderOutl()}catch(_){}}
   requestAnimationFrame(loop);
   if($("editor").hidden||RJ)return;
-  gmSync();fwSync();perfTick(t);
+  gmSync();fwSync();perfTick(t);pjTick();
   stepKeys(t);
   if(focusA){var fu=Math.min(1,(t-focusA.t0)/240),fe=fu*fu*(3-2*fu);TG=[focusA.a[0]+(focusA.b[0]-focusA.a[0])*fe,focusA.a[1]+(focusA.b[1]-focusA.a[1])*fe,focusA.a[2]+(focusA.b[2]-focusA.a[2])*fe];if(fu>=1)focusA=null;dirty=true}
   if((vyaw||vpitch)&&!ptrs.size&&!anim){
@@ -2418,7 +2498,8 @@ function projPanel(o){
    '<p class="lbl">Direction (rotation, degrees)'+kdO(o,"rot")+'</p><div class="xyz">'+numIn("r0","5")+numIn("r1","5")+numIn("r2","5")+'</div>'+
    osl("pj_throw","Throw ratio (distance / image width)",0.3,4,0.01)+osl("pj_shy","Lens shift up / down",-1,1,0.01)+osl("pj_shx","Lens shift left / right",-1,1,0.01)+osl("pj_roll","Roll (turn the picture)",-180,180,1)+osl("pj_lum","Brightness (lumens)",500,20000,100)+osl("pj_len","Beam drawn to (m)",1,30,0.5)+
    '<p class="lbl">Picture shape</p><div class="seg" role="group" aria-label="Picture shape">'+[["16:9",16/9],["16:10",1.6],["4:3",4/3],["1:1",1]].map(function(q){return '<button type="button" data-act="pjAsp" data-v="'+q[1]+'" aria-pressed="'+(Math.abs(pjGet(o,"asp")-q[1])<0.004)+'">'+q[0]+'</button>'}).join("")+'</div>'+
-   '<p class="note">The outline in the view is the picture this projector throws. The small arrow marks the top of the picture. A projector does not light the scene.</p><button class="btn small" type="button" data-act="oDel">Delete this projector</button>';
+   '<p class="lbl">Picture</p>'+(o.blob?'<p class="note">'+esc(pjGet(o,"file")||"picture")+' ('+(o.blob.size/1048576).toFixed(1)+' MB, '+pjKind(o.blob,o.fmt)+'). It is kept in the project. A video is shrunk only when you export the walk-around.</p><button class="btn small" type="button" data-act="pjPick">Choose another</button><button class="btn small" type="button" data-act="pjClear">Remove picture</button>':'<p class="note">Pick an image or a video. It is thrown onto shapes inside the beam and stops behind anything in the way.</p><button class="btn" type="button" data-act="pjPick">Choose picture or video</button>')+
+   '<p class="note">The outline in the view is the picture this projector throws. The small arrow marks the top of the picture. A projector does not light the scene except with its picture.</p><button class="btn small" type="button" data-act="oDel">Delete this projector</button>';
   return h;
 }
 function osl(k,label,min,max,step){var kf=k==="cfov"?"fov":k==="linten"?"inten":k==="cfd"?"fdist":k.indexOf("dof_")===0?"dof:"+k.slice(4):null;return '<div class="sl"><label for="oo-'+k+'">'+label+(kf?kdO(SEL,kf):"")+'</label>'+nbBox("oov-"+k,k)+'<input id="oo-'+k+'" data-o="'+k+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"></div>'}
@@ -2771,6 +2852,7 @@ function addMeshFile(f){
 $("objPhoto").addEventListener("change",function(e){var fl=e.target.files;addPhotoFiles(fl).then(function(){});e.target.value=""});
 $("objPly").addEventListener("change",function(e){var f=e.target.files[0];e.target.value="";addPlyFile(f)});
 $("objMesh").addEventListener("change",function(e){var f=e.target.files[0];e.target.value="";addMeshFile(f)});
+$("objPic").addEventListener("change",function(e){var f=e.target.files[0];e.target.value="";if(f&&SEL&&isProj(SEL))pjSetFile(SEL,f)});
 function okSync(){
   var o=SEL,pb=$("popB");if(!pb||curTool!=="ofx"||!o||o.kind!=="splat")return;var ae=document.activeElement;
   Array.prototype.forEach.call(pb.querySelectorAll("[data-ok]"),function(el){
@@ -2859,6 +2941,8 @@ $("popB").addEventListener("click",function(e){
   else if(a==="oAddPoint")addLight("point");
   else if(a==="oAddSpot")addLight("spot");
   else if(a==="oAddProj")addProj();
+  else if(a==="pjPick"&&SEL&&isProj(SEL))$("objPic").click();
+  else if(a==="pjClear"&&SEL&&isProj(SEL))pjClearFile(SEL);
   else if(a==="pjAsp"&&SEL&&isProj(SEL)){pjSet(SEL,"asp",+el.dataset.v);dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="nReset"&&SEL&&SEL.kind==="mesh"){delete SEL.nsc;dirty=true;persistObjs();openTool("primobj",true)}
   else if(a==="lxShadow"&&SEL&&isLight(SEL)){SEL.lx=SEL.lx||{};SEL.lx.shadow=+el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
@@ -6293,17 +6377,63 @@ function exportGLB(){
   saveBlob(new Blob([r.bytes],{type:"model/gltf-binary"}),nm+".glb");
   setStatus("Saved the .glb (metres, Y up)"+(r.skipped?". "+r.skipped+" splat/model object"+(r.skipped>1?"s are":" is")+" not in it":"")+".","ok");
 }
+/* pictures for the walk-around: images are kept (large ones re-encoded as jpeg), videos are shrunk by playing them once into a smaller recording */
+function blobDataURL(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){rej(new Error("Couldn't read the picture."))};r.readAsDataURL(b)})}
+function pjShrinkImage(b){
+  if(!window.createImageBitmap||b.size<1500000)return Promise.resolve(b);
+  return createImageBitmap(b).then(function(im){
+    var k=Math.min(1,2048/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.width*k));cv.height=Math.max(1,Math.round(im.height*k));cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+    return new Promise(function(res){cv.toBlob(function(o){res(o&&o.size<b.size?o:b)},"image/jpeg",0.9)});
+  }).catch(function(){return b});
+}
+var PJMAXW=1280;
+function pjShrinkVideo(b,say){
+  return new Promise(function(res,rej){
+    var v=document.createElement("video"),u=URL.createObjectURL(b),done=false;v.muted=true;v.playsInline=true;v.preload="auto";
+    var keep=function(){URL.revokeObjectURL(u);res(b)};
+    v.onerror=function(){URL.revokeObjectURL(u);rej(new Error("Couldn't read the video."))};
+    v.onloadedmetadata=function(){
+      var sw=v.videoWidth||0,sh=v.videoHeight||0;
+      if(!sw||!sh||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return keep();
+      if(b.size<2500000&&sw<=PJMAXW)return keep();
+      var k=Math.min(1,PJMAXW/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k/2)*2),h=Math.max(2,Math.round(sh*k/2)*2),cv=document.createElement("canvas");cv.width=w;cv.height=h;
+      var g=cv.getContext("2d"),mt=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
+      if(!mt)return keep();
+      var rec=new MediaRecorder(cv.captureStream(24),{mimeType:mt,videoBitsPerSecond:Math.round(Math.min(2500000,Math.max(400000,w*h*24*0.06)))}),chunks=[];
+      rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+      rec.onstop=function(){URL.revokeObjectURL(u);var o=new Blob(chunks,{type:"video/webm"});res(o.size&&o.size<b.size?o:b)};
+      var stop=function(){if(done)return;done=true;try{rec.stop()}catch(_){keep()}};
+      v.onended=stop;
+      var pump=function(){if(done)return;g.drawImage(v,0,0,w,h);if(v.duration>0&&isFinite(v.duration))say(Math.min(99,Math.round(100*v.currentTime/v.duration)));requestAnimationFrame(pump)};
+      rec.start(500);var pp=v.play();if(pp&&pp.catch)pp.catch(function(){stop()});pump();
+    };
+    v.src=u;
+  });
+}
+function pjPrepare(o,say){
+  var b=o.blob,vid=pjKind(b,o.fmt)==="video";
+  return (vid?pjShrinkVideo(b,say):pjShrinkImage(b)).then(function(o2){
+    return blobDataURL(o2).then(function(d){return {mime:o2.type||(vid?"video/webm":"image/png"),data:d,from:b.size,to:o2.size,video:vid}});
+  });
+}
 function exportWalkaround(){
   var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz",skip=OBJS.filter(function(o){return !(o.prim||isLight(o)||isCam(o))}).length;
   function get(f){return fetch(ROOT+"lib/previz/"+f).then(function(r){if(!r.ok)throw new Error("Couldn't load "+f);return r.text()})}
   busy(true,"Building the walk-around…");
-  return Promise.all([get("three.bundle.js"),get("viewer.js"),get("THREE-LICENSE.txt")]).then(function(a){
+  var chain=Promise.resolve(),notes=[],prs=OBJS.filter(function(o){return isProj(o)&&o.blob}),over=prs.length>2;
+  prs.slice(0,2).forEach(function(o){
+    chain=chain.then(function(){return pjPrepare(o,function(pc){busy(true,"Shrinking the video for "+o.name+" ("+pc+"%). Keep this tab open…")})}).then(function(r){
+      var b=j.objects.filter(function(x){return x.id===o.id})[0];if(b&&b.projector)b.projector.picture={mime:r.mime,name:(o.pj&&o.pj.file)||"picture",data:r.data};notes.push(r);
+    });
+  });
+  return chain.then(function(){return Promise.all([get("three.bundle.js"),get("viewer.js"),get("THREE-LICENSE.txt")])}).then(function(a){
     busy(false);
     var esc=function(t){return String(t).replace(/<\/script/gi,"<\\/script")};
     var html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+String(j.name).replace(/[<&>]/g,"")+' (pre-viz)</title></head><body><canvas id="c"></canvas>\n'+
       '<script>/* three.js (MIT licence)\n'+esc(a[2]).replace(/\*\//g,"* /")+'\n*/<\/script>\n<script>'+esc(a[0])+'<\/script>\n<script id="scene" type="application/json">'+esc(JSON.stringify(j))+'<\/script>\n<script>'+esc(a[1])+'<\/script></body></html>';
-    saveBlob(new Blob([html],{type:"text/html"}),nm+"-walkaround.html");
-    setStatus("Saved the walk-around"+(skip?". "+skip+" splat/model object"+(skip>1?"s are":" is")+" not in it":"")+".","ok");
+    var out=new Blob([html],{type:"text/html"}),mb=function(n){return (n/1048576).toFixed(1)+" MB"},vn=notes.filter(function(r){return r.video&&r.to<r.from});
+    saveBlob(out,nm+"-walkaround.html");
+    setStatus("Saved the walk-around ("+mb(out.size)+")"+(vn.length?". Video shrunk from "+mb(vn.reduce(function(x,r){return x+r.from},0))+" to "+mb(vn.reduce(function(x,r){return x+r.to},0)):"")+(over?". Only the first 2 projector pictures are in it":"")+(skip?". "+skip+" splat/model object"+(skip>1?"s are":" is")+" not in it":"")+".","ok");
   }).catch(function(err){busy(false);setStatus(err&&err.message?err.message:"Couldn't build the walk-around.","bad")});
 }
 function num3(a,d){var o=[],i;for(i=0;i<3;i++){var v=a&&+a[i];o.push(isFinite(v)?v:d[i])}return o}
