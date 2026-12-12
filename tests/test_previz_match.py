@@ -24,7 +24,7 @@ async def run(br,site,fx):
       addPrim('room');var r=OBJS[OBJS.length-1];r.prim.w=12;r.prim.h=3.5;r.prim.d=9;r.prim.color='#9a8f84';rebuildPrim(r);r.pos=[0,1.75,0];
       var b=addPrim('box');b.prim.w=1.2;b.prim.h=0.8;b.prim.d=2;b.prim.color='#3d6fb5';rebuildPrim(b);b.pos=[-2,0.4,1];b.R=rFromEuler(0,30,0);
       var p=addPrim('plane');p.prim.w=4;p.prim.h=2.2;p.prim.color='#e8e0d0';rebuildPrim(p);p.pos=[0.5,1.6,-4.4];
-      var c=addPrim('cylinder');c.prim.color='#b5513d';rebuildPrim(c);c.pos=[2.2,0.6,0.5];
+      var c=addPrim('cylinder');c.prim.color='#b5513d';rebuildPrim(c);c.pos=[2.2,0.6,0.5];c.nsc=[1.4,0.7,1];
       var s=addPrim('sphere');s.prim.w=1.1;s.prim.d=1.1;s.prim.h=1.1;s.prim.color='#5fb58a';rebuildPrim(s);s.pos=[3.4,0.55,-1.5];s.R=rFromEuler(20,40,10);
       var l1=addLight('sun');l1.R=rotFromTo([0,1,0],[0.3,0.9,0.4]);l1.inten=0.6;if(window.__SH)l1.lx={shadow:1};
       var l2=addLight('point');l2.pos=[-3,2.6,-1];l2.inten=2.5;l2.color='#ffd9a0';
@@ -81,7 +81,26 @@ async def run(br,site,fx):
     ok("every shape has the same vertices as the editor",worst<1e-4,worst)
     await v.evaluate('0')
 
-        # ---- shadows: the switch, the picture without them, and that they really change the picture
+        # ---- per-axis stretch: panel, save, scene file, copy
+    await t.ev("SEL=OBJS.filter(function(o){return o.prim&&o.prim.t==='cylinder'})[0];openTool('primobj');0"); await t.wait(300)
+    ok("Size panel shows the stretch",await t.ev("[$('popB').querySelector('[data-o=nx]').value,$('popB').querySelector('[data-o=ny]').value,$('popB').querySelector('[data-o=nz]').value].join()")=="1.4,0.7,1")
+    await t.ev("(function(){var el=$('popB').querySelector('[data-o=nz]');el.value='2';objField(el)})();0")
+    ok("typing a stretch changes it",await t.ev("SEL.nsc.join()")=="1.4,0.7,2")
+    await t.ev("(function(){['0','-3','abc'].forEach(function(v){var el=$('popB').querySelector('[data-o=nx]');el.value=v;objField(el)})})();0")
+    ok("0, negative and text are ignored",await t.ev("SEL.nsc[0]")==1.4)
+    sj2=await t.ev("sceneJSON()")
+    cyl=[o for o in sj2["objects"] if o["name"]=="Cylinder 1"][0]
+    ok("the scene file carries the stretch",cyl.get("scaleAxes")==[1.4,0.7,2.0],cyl.get("scaleAxes"))
+    rr=await t.ev("(function(){var j=sceneJSON();var r=sceneRecs(j);var c=r.recs.filter(function(x){return x.name==='Cylinder 1'})[0];return c.nsc})()")
+    ok("and it comes back on open",rr==[1.4,0.7,2.0],rr)
+    bad=await t.ev("(function(){var j=sceneJSON();j.objects.forEach(function(o){if(o.name==='Cylinder 1')o.scaleAxes=[0,'x',1e9]});var r=sceneRecs(j);var c=r.recs.filter(function(x){return x.name==='Cylinder 1'})[0];return c.nsc||null})()")
+    ok("a bad stretch in a file is clamped, not trusted",bad is None or all(0.02<=v<=60 for v in bad),bad)
+    await t.ev("dupObj(SEL,{quiet:true});0"); await t.wait(500)
+    ok("a copy keeps the stretch",await t.ev("OBJS.filter(function(o){return o.nsc&&o.nsc[2]===2}).length")==2)
+    await t.ev("(function(){var b=$('popB').querySelector('[data-act=nReset]');b.click()})();0"); await t.wait(200)
+    ok("Reset stretch puts it back to 1",await t.ev("!SEL.nsc"))
+    await t.ev("OBJS.forEach(function(o){if(o.prim&&o.prim.t==='cylinder')o.nsc=[1.4,0.7,1]});persistObjs();0")
+    # ---- shadows: the switch, the picture without them, and that they really change the picture
     ed_sh=ed
     await t.ev("SEL=OBJS.filter(function(o){return o.kind==='sun'})[0];openTool('lightobj');0"); await t.wait(300)
     ok("light panel has a Shadows switch",await t.ev("!!$('popB').querySelector('[data-act=lxShadow]')"))
@@ -126,6 +145,10 @@ async def run(br,site,fx):
         box=[n for n in names if n.lower().startswith("box")]
         bx=sc.geometry[sc.graph[box[0]][1]].bounds if box else None
         T4=sc.graph[box[0]][0] if box else None
+        cy=[n for n in names if n.lower().startswith("cylinder")]
+        if cy:
+            g=sc.geometry[sc.graph[cy[0]][1]].copy(); g.apply_transform(sc.graph[cy[0]][0]); e=np.round(g.extents,2).tolist()
+            ok("GLB cylinder carries the stretch (0.84 x 0.84 x 0.6 m)",abs(e[0]-0.84)<0.03 and abs(e[1]-0.84)<0.03 and abs(e[2]-0.6)<0.03,e)
         ok("box is 1.2 x 0.8 x 2 m",bool(box) and sorted(np.round(sc.geometry[sc.graph[box[0]][1]].extents,2).tolist())==[0.8,1.2,2.0],None if not box else sc.geometry[sc.graph[box[0]][1]].extents.tolist())
     except Exception as e:
         ok("GLB read by trimesh",False,repr(e)[:200])

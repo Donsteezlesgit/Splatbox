@@ -1124,7 +1124,7 @@ function ovSet(o,k,v){o.st=o.st||{};o.st[k]=v}
 function ovClear(o,k){if(o&&o.st){delete o.st[k];if(!Object.keys(o.st).length)delete o.st}}
 function applyRec(o,r){
   if(!r)return o;
-  if(r.pos)o.pos=r.pos.slice();if(r.R)o.R=r.R.slice();if(r.scl)o.scl=r.scl;if(r.vis!=null)o.vis=!!r.vis;if(r.locked)o.locked=true;
+  if(r.pos)o.pos=r.pos.slice();if(r.R)o.R=r.R.slice();if(r.scl)o.scl=r.scl;if(r.nsc&&r.nsc.length===3)o.nsc=r.nsc.slice();if(r.vis!=null)o.vis=!!r.vis;if(r.locked)o.locked=true;
   if(r.st)o.st=Object.assign({},r.st);
   if(r.crop)o.crop=Object.assign(newCrop(),r.crop);if(r.name)o.name=r.name;if(r.color)o.color=r.color;if(r.inten!=null)o.inten=r.inten;if(r.lx)o.lx=Object.assign({},r.lx);
   if(r.mask)o.maskRle=r.mask;if(r.blob)o.blob=r.blob;if(r.fmt)o.fmt=r.fmt;if(r.id)o.id=r.id;if(r.prim)o.prim=Object.assign({},r.prim);if(r.fov)o.fov=r.fov;if(r.fdist)o.fdist=r.fdist;if(r.dof)o.dof=Object.assign({},r.dof);
@@ -1133,9 +1133,9 @@ function applyRec(o,r){
 function mat4mul(a,b){var o=new Float32Array(16),i,j,k,s;for(i=0;i<4;i++)for(j=0;j<4;j++){s=0;for(k=0;k<4;k++)s+=a[k*4+i]*b[j*4+k];o[j*4+i]=s}return o}
 /* model matrix: rotate/scale about the object's own centre (0,0,ZC), then move by pos */
 function objModel(o){
-  var R=o.R,s=o.scl,m=new Float32Array(16),pz=ZC;
-  m[0]=R[0]*s;m[1]=R[3]*s;m[2]=R[6]*s;m[4]=R[1]*s;m[5]=R[4]*s;m[6]=R[7]*s;m[8]=R[2]*s;m[9]=R[5]*s;m[10]=R[8]*s;
-  m[12]=o.pos[0]-R[2]*s*pz;m[13]=o.pos[1]-R[5]*s*pz;m[14]=ZC+o.pos[2]-R[8]*s*pz;m[15]=1;return m;
+  var R=o.R,s=o.scl,ns=o.nsc||[1,1,1],sx=s*ns[0],sy=s*ns[1],sz=s*ns[2],m=new Float32Array(16),pz=ZC;
+  m[0]=R[0]*sx;m[1]=R[3]*sx;m[2]=R[6]*sx;m[4]=R[1]*sy;m[5]=R[4]*sy;m[6]=R[7]*sy;m[8]=R[2]*sz;m[9]=R[5]*sz;m[10]=R[8]*sz;
+  m[12]=o.pos[0]-R[2]*sz*pz;m[13]=o.pos[1]-R[5]*sz*pz;m[14]=ZC+o.pos[2]-R[8]*sz*pz;m[15]=1;return m;
 }
 function worldOf(o){return [o.pos[0],o.pos[1],ZC+o.pos[2]]}
 function eulerOf(R){
@@ -1395,8 +1395,8 @@ function drawSplats(V,Pm,w,h,tyv,dist,bg,mainToo,eye){
 
 /* ---------- 3D models (glTF/GLB and OBJ), lit by the scene lights ---------- */
 var MP=null;
-var MVS="#version 300 es\nlayout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;uniform mat4 uV;uniform mat4 uP;uniform mat4 uM;out vec3 vN;out vec3 vW;out vec4 vC;\n"+
-"void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=mat3(uM)*aN;vC=aC;gl_Position=uP*uV*w;}";
+var MVS="#version 300 es\nlayout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;uniform mat4 uV;uniform mat4 uP;uniform mat4 uM;uniform vec3 uNS;out vec3 vN;out vec3 vW;out vec4 vC;\n"+
+"void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=mat3(uM)*(aN/(uNS*uNS));vC=aC;gl_Position=uP*uV*w;}";
 /* V061: shadows from sun and spot lights (Pre-viz). Two shadow maps at most; only meshes (shapes, models) cast and receive. */
 var SHGLSL="uniform mat4 uSM[2];uniform vec2 uSB[2];uniform highp sampler2DShadow uSh0;uniform highp sampler2DShadow uSh1;\n"+
 "float shTap(int sl,vec3 q){return sl==0?texture(uSh0,q):texture(uSh1,q);}\n"+
@@ -1412,7 +1412,7 @@ function initMesh(){
   if(MP)return MP!==-1;
   var pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,MVS));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,MFS));gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){MP=-1;try{console.error("mesh shader: "+gl.getProgramInfoLog(pr))}catch(_){}return false}
-  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]","uSM[0]","uSB[0]","uSh0","uSh1"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
+  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]","uSM[0]","uSB[0]","uSh0","uSh1","uNS"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
 }
 function uploadMesh(m){
   if(!GL2||!initMesh())return;
@@ -1515,7 +1515,7 @@ function drawMeshes(V,Pm,eye){
     gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);gl.vertexAttribDivisor(1,0);
     gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);gl.vertexAttribDivisor(2,0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);
-    lightU(u,Lt,"[0]",o);gl.uniformMatrix4fv(u.uM,false,objModel(o));
+    lightU(u,Lt,"[0]",o);gl.uniformMatrix4fv(u.uM,false,objModel(o));var nn=o.nsc||[1,1,1];gl.uniform3f(u.uNS,o.scl*nn[0],o.scl*nn[1],o.scl*nn[2]);
     if(m.cull)gl.enable(gl.CULL_FACE);
     gl.drawElements(gl.TRIANGLES,m.ni,gl.UNSIGNED_INT,0);
     if(m.cull)gl.disable(gl.CULL_FACE);
@@ -2310,7 +2310,7 @@ var ICON={
 var EDIT_T={addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
 var TOOLS=[["add","Bring in"],["addlight","Lights"],["addcam","Camera"],["colour","Colour"],["looks","Look"],["lens","Lens"],["fx","Depth and effects"],["lighting","Light the splats"],["display","Display"],["freeview","Free view"],["helpers","Grids and axes"],["file","File"],["capture","Capture"],["hist","History"],["objects","Transform"],["ofx","Object look"],["crop","Crop"],["select","Select"],["orient","Orient"],["lightobj","Light"],["camobj","Camera"],["dof","Depth of field"]];
 ICON.dof=ICON.depth;ICON.addshape=ICON.add;ICON.primobj=ICON.objects;
-TOOLS.push(["addshape","Shapes"],["primobj","Shape size"]);
+TOOLS.push(["addshape","Shapes"],["primobj","Size and stretch"]);
 ICON.hist='<path d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.4L4 8"/><path d="M4 3v5h5M12 8v4l3 2"/>';ICON.fx=ICON.depth;ICON.ofx=ICON.colour;
 ICON.colour='<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>';
 ICON.lens='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v4M4 12h4M20 12h-4M12 20v-4"/>';
@@ -2505,8 +2505,10 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
-  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Shape size after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><p class="note">The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
-  primobj:function(){var o=SEL&&SEL.kind==="mesh"&&SEL.prim?SEL:null;if(!o)return '<p class="note">Pick a shape (Add, then Shapes) to set its size and colour.</p>';return '<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>'},
+  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><p class="note">The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
+  primobj:function(){var o=SEL&&SEL.kind==="mesh"?SEL:null;if(!o)return '<p class="note">Pick a shape or a 3D model to set its size and stretch.</p>';
+    var h=o.prim?'<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>':'';
+    return h+'<p class="lbl">Stretch (x, y, z, on top of Scale)</p><div class="xyz">'+numIn("nx","0.05")+numIn("ny","0.05")+numIn("nz","0.05")+'</div><button class="btn small" type="button" data-act="nReset">Reset stretch</button><p class="note">Stretch each direction on its own. 1 means none. The model keeps its own up and sideways; turn it first if you want a different direction stretched.</p>'},
   addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div>'+(OBJS.some(isLight)?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
   lighting:function(){return sl("lit","Light the splats",0,1,0.05)+sl("amb","Ambient light",0,1,0.05)+'<p class="note">Splats have their lighting baked in. "Light the splats" estimates surface direction from each splat, so sun and point lights add a rough relight. At 0 your scan looks exactly as captured. 3D models are always lit. Add lights from the Add page.</p>'},
   lightobj:function(){
@@ -2558,6 +2560,7 @@ function syncObjFields(){
     else if(k.length===2&&k[0]==="r")v=+E[+k[1]].toFixed(1);
     else if(/^z[whd]$/.test(k))v=o.prim?+o.prim[k[1]].toFixed(3):null;
     else if(k==="zcol")v=o.prim?o.prim.color:"#9aa4ad";
+    else if(/^n[xyz]$/.test(k))v=+(o.nsc?o.nsc["xyz".indexOf(k[1])]:1).toFixed(3);
     else if(k==="s")v=+o.scl.toFixed(3);
     else if(k==="cropOn"){el.checked=!!o.crop.on;return}
     else if(k==="cropInv"){el.checked=!!o.crop.inv;return}
@@ -2573,7 +2576,7 @@ function syncObjFields(){
 }
 var objSaveT=0;
 function objRec(o){
-  var r={id:o.id,kind:o.kind,name:o.name,pos:o.pos.slice(),R:o.R.slice(),scl:o.scl,vis:o.vis,crop:Object.assign({},o.crop)};
+  var r={id:o.id,kind:o.kind,name:o.name,pos:o.pos.slice(),R:o.R.slice(),scl:o.scl,vis:o.vis,crop:Object.assign({},o.crop)};if(o.nsc)r.nsc=o.nsc.slice();
   if(o.prim)r.prim=Object.assign({},o.prim);if(o.locked)r.locked=true;if(o.st&&Object.keys(o.st).length)r.st=Object.assign({},o.st);if(o.color)r.color=o.color;if(o.inten!=null)r.inten=o.inten;if(o.lx&&Object.keys(o.lx).length)r.lx=Object.assign({},o.lx);if(o.blob){r.blob=o.blob;r.fmt=o.fmt}if(o.gs&&o.gs.mask){var ml=maskRle(o.gs.mask);if(ml)r.mask=ml}if(o.kind==="camera"){r.fov=o.fov;r.fdist=o.fdist;if(o.dof&&Object.keys(o.dof).length)r.dof=Object.assign({},o.dof)}return r;
 }
 function persistObjs(){
@@ -2778,6 +2781,7 @@ function objField(el){
   }
   else if(/^z[whd]$/.test(k)){n=parseFloat(v);if(o.prim&&isFinite(n)&&n>0.01){o.prim[k[1]]=Math.min(n,500);rebuildPrim(o)}}
   else if(k==="zcol"){if(o.prim){o.prim.color=v;rebuildPrim(o)}}
+  else if(/^n[xyz]$/.test(k)){n=parseFloat(v);if(o.kind==="mesh"&&isFinite(n)&&n>0.01){o.nsc=(o.nsc||[1,1,1]).slice();o.nsc["xyz".indexOf(k[1])]=Math.min(n,500);if(o.nsc.every(function(q){return q===1}))delete o.nsc}}
   else if(k==="s"){n=parseFloat(v);if(n>0.01)o.scl=n}
   else if(k==="cropOn")o.crop.on=!!v;
   else if(k==="cropInv")o.crop.inv=!!v;
@@ -2811,6 +2815,7 @@ $("popB").addEventListener("click",function(e){
   else if(a==="oAddSun")addLight("sun");
   else if(a==="oAddPoint")addLight("point");
   else if(a==="oAddSpot")addLight("spot");
+  else if(a==="nReset"&&SEL&&SEL.kind==="mesh"){delete SEL.nsc;dirty=true;persistObjs();openTool("primobj",true)}
   else if(a==="lxShadow"&&SEL&&isLight(SEL)){SEL.lx=SEL.lx||{};SEL.lx.shadow=+el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="lxSide"&&SEL&&isLight(SEL)){SEL.lx=SEL.lx||{};SEL.lx.side=el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="camAdd")addCamera();
@@ -6163,7 +6168,7 @@ function addPrim(t){
   var n=OBJS.filter(function(x){return x.prim&&x.prim.t===t}).length+1,k=OBJS.filter(function(x){return x.prim&&x.prim.t!=="room"}).length;
   var o=addPrimObj(pr,lab+" "+n);
   o.pos=[t==="room"?0:k*1.2,pr.h/2,0];
-  afterAdd(o,"Added "+o.name+". Its size is in metres: open Shape size.");
+  afterAdd(o,"Added "+o.name+". Its size is in metres: open Size and stretch.");
   if(t==="room"){TG=[0,pr.h/2,0];zoom=Math.max(1,Math.max(pr.w,pr.d)*0.9/1.95)}
   dirty=true;return o;
 }
@@ -6173,7 +6178,7 @@ function sceneJSON(){
   var objs=[];
   OBJS.forEach(function(o){
     var b={id:o.id,name:o.name,position:o.pos.map(r3),rotationDeg:eulerOf(o.R).map(function(x){return +(+x).toFixed(2)}),visible:!!o.vis};
-    if(o.kind==="mesh"&&o.prim){b.type=o.prim.t;b.size=[r3(o.prim.w),r3(o.prim.h),r3(o.prim.d)];b.colour=o.prim.color;b.scale=r3(o.scl||1)}
+    if(o.kind==="mesh"&&o.prim){b.type=o.prim.t;b.size=[r3(o.prim.w),r3(o.prim.h),r3(o.prim.d)];b.colour=o.prim.color;b.scale=r3(o.scl||1);if(o.nsc)b.scaleAxes=o.nsc.map(r3)}
     else if(isLight(o)){b.type="light";b.light=o.kind;b.colour=o.color||"#ffffff";b.intensity=o.inten;if(o.lx&&Object.keys(o.lx).length)b.options=Object.assign({},o.lx)}
     else if(isCam(o)){b.type="camera";b.fov=o.fov||50;b.focusDistance=r3(o.fdist||1.95)}
     else{b.type=o.kind==="splat"?"splat":"model";b.note="not stored in the scene file"}
@@ -6192,7 +6197,7 @@ function saveSceneFile(){
 function buildGLB(){
   var nodes=[],meshes=[],mats=[],cams=[],lights=[],acc=[],views=[],chunks=[],off=0,D=Math.PI/180;
   function addBuf(ab,target){var pad=(4-ab.byteLength%4)%4,u=new Uint8Array(ab.byteLength+pad);u.set(new Uint8Array(ab.buffer?ab.buffer.slice(ab.byteOffset,ab.byteOffset+ab.byteLength):ab));chunks.push(u);var v={buffer:0,byteOffset:off,byteLength:ab.byteLength};if(target)v.target=target;views.push(v);off+=u.length;return views.length-1}
-  function mtx(R,s,p){return [R[0]*s,R[3]*s,R[6]*s,0,R[1]*s,R[4]*s,R[7]*s,0,R[2]*s,R[5]*s,R[8]*s,0,p[0],p[1],p[2],1]}
+  function mtx(R,s,p){var a=typeof s==="number"?[s,s,s]:s;return [R[0]*a[0],R[3]*a[0],R[6]*a[0],0,R[1]*a[1],R[4]*a[1],R[7]*a[1],0,R[2]*a[2],R[5]*a[2],R[8]*a[2],0,p[0],p[1],p[2],1]}
   var skipped=0;
   OBJS.forEach(function(o){
     var p=[o.pos[0],o.pos[1],o.pos[2]],name=o.name||o.kind;
@@ -6205,7 +6210,7 @@ function buildGLB(){
       var c=hex2rgb(o.prim.color||"#888888");
       mats.push({name:name,doubleSided:o.prim.t!=="room",pbrMetallicRoughness:{baseColorFactor:[c[0],c[1],c[2],1],metallicFactor:0,roughnessFactor:1}});
       meshes.push({name:name,primitives:[{attributes:{POSITION:a0,NORMAL:a0+1},indices:a0+2,material:mats.length-1}]});
-      nodes.push({name:name,mesh:meshes.length-1,matrix:mtx(o.R,o.scl||1,p)});
+      nodes.push({name:name,mesh:meshes.length-1,matrix:mtx(o.R,(o.nsc||[1,1,1]).map(function(q){return q*(o.scl||1)}),p)});
     }else if(isCam(o)){
       cams.push({name:name,type:"perspective",perspective:{yfov:(o.fov||50)*D,aspectRatio:16/9,znear:0.01,zfar:500}});
       nodes.push({name:name,camera:cams.length-1,matrix:mtx(o.R,1,p)});
@@ -6259,7 +6264,7 @@ function sceneRecs(j){
     var base={id:uid(),name:name,pos:pos,R:rFromEuler(rot[0],rot[1],rot[2]),scl:1,vis:b.visible!==false,crop:newCrop()};
     if(PRIM_DEF[b.type]){
       var sz=num3(b.size,[PRIM_DEF[b.type].w,PRIM_DEF[b.type].h,PRIM_DEF[b.type].d]).map(function(x){return clamp(x,0.01,500)});
-      base.kind="mesh";base.scl=clamp(+b.scale||1,0.02,60);base.prim={t:b.type,w:sz[0],h:sz[1],d:sz[2],color:/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:PRIM_DEF[b.type].color};recs.push(base);
+      base.kind="mesh";base.scl=clamp(+b.scale||1,0.02,60);if(Array.isArray(b.scaleAxes)&&b.scaleAxes.length===3&&b.scaleAxes.every(function(q){return isFinite(+q)&&b.scaleAxes!==null})){var na=b.scaleAxes.map(function(q){return clamp(+q,0.02,60)});if(!na.every(function(q){return q===1}))base.nsc=na}base.prim={t:b.type,w:sz[0],h:sz[1],d:sz[2],color:/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:PRIM_DEF[b.type].color};recs.push(base);
     }else if(b.type==="light"&&(b.light==="sun"||b.light==="point"||b.light==="spot")){
       base.kind=b.light;base.color=/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:"#ffffff";base.inten=isFinite(+b.intensity)?+b.intensity:1;if(b.options&&typeof b.options==="object")base.lx=Object.assign({},b.options);recs.push(base);
     }else if(b.type==="camera"){base.kind="camera";base.fov=clamp(+b.fov||50,4,170);if(isFinite(+b.focusDistance)&&+b.focusDistance>0.05)base.fdist=+b.focusDistance;recs.push(base)}
