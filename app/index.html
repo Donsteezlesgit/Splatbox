@@ -2415,7 +2415,7 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
-  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Shape size after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><p class="note">The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
+  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Shape size after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><p class="note">The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
   primobj:function(){var o=SEL&&SEL.kind==="mesh"&&SEL.prim?SEL:null;if(!o)return '<p class="note">Pick a shape (Add, then Shapes) to set its size and colour.</p>';return '<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>'},
   addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div>'+(OBJS.some(isLight)?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
   lighting:function(){return sl("lit","Light the splats",0,1,0.05)+sl("amb","Ambient light",0,1,0.05)+'<p class="note">Splats have their lighting baked in. "Light the splats" estimates surface direction from each splat, so sun and point lights add a rough relight. At 0 your scan looks exactly as captured. 3D models are always lit. Add lights from the Add page.</p>'},
@@ -2716,6 +2716,7 @@ $("popB").addEventListener("click",function(e){
   else if(a==="pAdd")addPrim(el.dataset.v);
   else if(a==="pSave")saveSceneFile();
   else if(a==="pWalk")exportWalkaround();
+  else if(a==="pGlb")exportGLB();
   else if(a==="oAddSun")addLight("sun");
   else if(a==="oAddPoint")addLight("point");
   else if(a==="oAddSpot")addLight("spot");
@@ -6094,6 +6095,54 @@ function saveSceneFile(){
   var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz";
   saveBlob(new Blob([JSON.stringify(j,null,2)],{type:"application/json"}),nm+".previz.json");
   setStatus("Saved a scene file: "+j.objects.filter(function(x){return x.type!=="splat"&&x.type!=="model"}).length+" objects, metres, Y up.","ok");
+}
+/* GLB for Cinema 4D / Unreal / Blender: metres, Y up, shapes keep their names; cameras and lights come as glTF cameras and KHR_lights_punctual. */
+function buildGLB(){
+  var nodes=[],meshes=[],mats=[],cams=[],lights=[],acc=[],views=[],chunks=[],off=0,D=Math.PI/180;
+  function addBuf(ab,target){var pad=(4-ab.byteLength%4)%4,u=new Uint8Array(ab.byteLength+pad);u.set(new Uint8Array(ab.buffer?ab.buffer.slice(ab.byteOffset,ab.byteOffset+ab.byteLength):ab));chunks.push(u);var v={buffer:0,byteOffset:off,byteLength:ab.byteLength};if(target)v.target=target;views.push(v);off+=u.length;return views.length-1}
+  function mtx(R,s,p){return [R[0]*s,R[3]*s,R[6]*s,0,R[1]*s,R[4]*s,R[7]*s,0,R[2]*s,R[5]*s,R[8]*s,0,p[0],p[1],p[2],1]}
+  var skipped=0;
+  OBJS.forEach(function(o){
+    var p=[o.pos[0],o.pos[1],o.pos[2]],name=o.name||o.kind;
+    if(o.kind==="mesh"&&o.prim&&o.mesh){
+      var m=o.mesh,n=m.nv,pos=new Float32Array(n*3),nor=new Float32Array(n*3),i,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+      for(i=0;i<n;i++){var x=m.data[i*10],y=m.data[i*10+1],z=m.data[i*10+2]-ZC;pos.set([x,y,z],i*3);nor.set([m.data[i*10+3],m.data[i*10+4],m.data[i*10+5]],i*3);
+        mn=[Math.min(mn[0],x),Math.min(mn[1],y),Math.min(mn[2],z)];mx=[Math.max(mx[0],x),Math.max(mx[1],y),Math.max(mx[2],z)]}
+      var bp=addBuf(pos,34962),bn=addBuf(nor,34962),bi=addBuf(new Uint32Array(m.idx),34963),a0=acc.length;
+      acc.push({bufferView:bp,componentType:5126,count:n,type:"VEC3",min:mn,max:mx},{bufferView:bn,componentType:5126,count:n,type:"VEC3"},{bufferView:bi,componentType:5125,count:m.ni,type:"SCALAR"});
+      var c=hex2rgb(o.prim.color||"#888888");
+      mats.push({name:name,doubleSided:o.prim.t!=="room",pbrMetallicRoughness:{baseColorFactor:[c[0],c[1],c[2],1],metallicFactor:0,roughnessFactor:1}});
+      meshes.push({name:name,primitives:[{attributes:{POSITION:a0,NORMAL:a0+1},indices:a0+2,material:mats.length-1}]});
+      nodes.push({name:name,mesh:meshes.length-1,matrix:mtx(o.R,o.scl||1,p)});
+    }else if(isCam(o)){
+      cams.push({name:name,type:"perspective",perspective:{yfov:(o.fov||50)*D,aspectRatio:16/9,znear:0.01,zfar:500}});
+      nodes.push({name:name,camera:cams.length-1,matrix:mtx(o.R,1,p)});
+    }else if(isLight(o)){
+      var lc=hex2rgb(o.color||"#ffffff"),it=o.inten==null?1:o.inten,L={name:name,color:lc,type:o.kind==="sun"?"directional":o.kind==="spot"?"spot":"point",intensity:o.kind==="sun"?it*3:it*60};
+      if(o.kind==="spot"){var co=clamp(lxGet(o,"cone"),2,170)*D;L.spot={outerConeAngle:Math.min(co/2,Math.PI/2),innerConeAngle:Math.min(co/2*(1-clamp(lxGet(o,"soft"),0.02,1)),Math.PI/2)}}
+      lights.push(L);
+      /* glTF lights shine down their own -Z; the editor's shine down -Y, so turn the light a quarter turn */
+      var Q=[1,0,0,0,0,1,0,-1,0],RQ=[0,0,0,0,0,0,0,0,0],a,b,k;
+      for(a=0;a<3;a++)for(b=0;b<3;b++){var sum=0;for(k=0;k<3;k++)sum+=o.R[a*3+k]*Q[k*3+b];RQ[a*3+b]=sum}
+      nodes.push({name:name,matrix:mtx(RQ,1,p),extensions:{KHR_lights_punctual:{light:lights.length-1}}});
+    }else skipped++;
+  });
+  var bin=new Uint8Array(off),q=0;chunks.forEach(function(u){bin.set(u,q);q+=u.length});
+  var gj={asset:{version:"2.0",generator:"Splatbox pre-viz"},scene:0,scenes:[{name:(cur&&cur.name)||"Pre-viz",nodes:nodes.map(function(_,i){return i})}],nodes:nodes,buffers:[{byteLength:off}]};
+  if(meshes.length){gj.meshes=meshes;gj.materials=mats;gj.accessors=acc;gj.bufferViews=views}
+  if(cams.length)gj.cameras=cams;
+  if(lights.length){gj.extensions={KHR_lights_punctual:{lights:lights}};gj.extensionsUsed=["KHR_lights_punctual"]}
+  var js=new TextEncoder().encode(JSON.stringify(gj)),jp=(4-js.length%4)%4,jb=new Uint8Array(js.length+jp);jb.set(js);for(var z=js.length;z<jb.length;z++)jb[z]=32;
+  var total=12+8+jb.length+8+bin.length,out=new Uint8Array(total),dv=new DataView(out.buffer),w=0;
+  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,total,true);
+  dv.setUint32(12,jb.length,true);dv.setUint32(16,0x4E4F534A,true);out.set(jb,20);
+  w=20+jb.length;dv.setUint32(w,bin.length,true);dv.setUint32(w+4,0x004E4942,true);out.set(bin,w+8);
+  return {bytes:out,skipped:skipped};
+}
+function exportGLB(){
+  var r=buildGLB(),nm=String((cur&&cur.name)||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz";
+  saveBlob(new Blob([r.bytes],{type:"model/gltf-binary"}),nm+".glb");
+  setStatus("Saved the .glb (metres, Y up)"+(r.skipped?". "+r.skipped+" splat/model object"+(r.skipped>1?"s are":" is")+" not in it":"")+".","ok");
 }
 function exportWalkaround(){
   var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz",skip=OBJS.filter(function(o){return !(o.prim||isLight(o)||isCam(o))}).length;

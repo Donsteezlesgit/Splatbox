@@ -46,6 +46,8 @@ async def run(br,site,fx):
     sz=os.path.getsize(path)
     ok("the walk-around is one file, under 1 MB",0<sz<1_000_000,sz)
     html=open(path,encoding="utf-8").read()
+    if os.environ.get("PVSAVE"):
+        import shutil; shutil.copy(path,"/home/claude/previz-sample-walkaround.html")
     ok("it names three.js's licence",("MIT License" in html or "The MIT License" in html) and "three.js authors" in html)
     ok("it needs no network (no http(s) script or link)","src=\"http" not in html and "href=\"http" not in html)
     v=await ctx.new_page(); errs=[]
@@ -76,6 +78,37 @@ async def run(br,site,fx):
             worst=max(worst,max(abs(e[k]-m["pos"][i+k]) for k in range(3)))
     ok("every shape has the same vertices as the editor",worst<1e-4,worst)
     await v.evaluate('0')
+
+    # ---- GLB export, read back by an independent loader (trimesh)
+    async with pg.expect_download() as dl3:
+        await t.ev("exportGLB();0")
+    d3=await dl3.value; p3=os.path.join(tempfile.mkdtemp(prefix="pvg-"),"s.glb"); await d3.save_as(p3)
+    raw=open(p3,"rb").read()
+    if os.environ.get("PVSAVE"):
+        import shutil; shutil.copy(p3,"/home/claude/previz-sample.glb")
+    ok("GLB header is valid",raw[:4]==b"glTF" and int.from_bytes(raw[8:12],"little")==len(raw),len(raw))
+    try:
+        import trimesh, numpy as np
+        sc=trimesh.load(p3,force="scene")
+        names=set(sc.graph.nodes_geometry)
+        ok("GLB loads and holds the five shapes",len(sc.geometry)>=5,list(sc.geometry.keys())[:6])
+        b=sc.bounds; ext=b[1]-b[0]
+        ok("room is 12 x 3.5 x 9 m (metres, Y up)",abs(ext[0]-12)<0.05 and abs(ext[1]-3.5)<0.05 and abs(ext[2]-9)<0.05,ext.tolist())
+        box=[n for n in names if n.lower().startswith("box")]
+        bx=sc.geometry[sc.graph[box[0]][1]].bounds if box else None
+        T4=sc.graph[box[0]][0] if box else None
+        ok("box is 1.2 x 0.8 x 2 m",bool(box) and sorted(np.round(sc.geometry[sc.graph[box[0]][1]].extents,2).tolist())==[0.8,1.2,2.0],None if not box else sc.geometry[sc.graph[box[0]][1]].extents.tolist())
+    except Exception as e:
+        ok("GLB read by trimesh",False,repr(e)[:200])
+    import json as _j,struct
+    jl=int.from_bytes(raw[12:16],"little"); gj=_j.loads(raw[20:20+jl])
+    ok("GLB has one camera and three lights",len(gj.get("cameras",[]))==1 and len(gj["extensions"]["KHR_lights_punctual"]["lights"])==3,gj.get("cameras"))
+    ok("shape names are kept",{"Room 1","Box 1","Plane 1","Cylinder 1","Sphere 1"}<=set(n["name"] for n in gj["nodes"]))
+    ln=[n for n in gj["nodes"] if "extensions" in n and gj["extensions"]["KHR_lights_punctual"]["lights"][n["extensions"]["KHR_lights_punctual"]["light"]]["type"]=="directional"][0]
+    m=ln["matrix"]; dz=[-m[8],-m[9],-m[10]]
+    import math
+    ed_dir=await t.ev("(function(){var s=OBJS.filter(function(o){return o.kind==='sun'})[0],R=s.R,l=Math.hypot(R[1],R[4],R[7]);return [-R[1]/l,-R[4]/l,-R[7]/l]})()")
+    ok("the sun shines the same way as in the editor",max(abs(a-b) for a,b in zip(dz,ed_dir))<1e-3,(dz,ed_dir))
 
     # ---- portrait (phone) shape: the field of view rule must match too
     PW,PH=400,640
