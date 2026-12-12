@@ -11,7 +11,7 @@ async def run(br,site,fx):
     await pg.goto(site.url+"index.html"); await t.wait(900)
     await pg.click("#launchPreviz"); await t.wait(500)
     await pg.click("#grid .card.new >> nth=0"); await t.wait(900)
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvjob');0"); await t.wait(300)
     ok("without a folder the panel says so",await t.ev("/Not in a project folder/.test($('popB').textContent)"))
     await t.ev("navigator.storage.getDirectory().then(function(r){return r.getDirectoryHandle('job'+Date.now(),{create:true})}).then(function(h){return fsUse(h,false)}).then(function(){return 1})")
     ok("folder connected",await t.ev("FOLD.ok"))
@@ -24,9 +24,10 @@ async def run(br,site,fx):
     ok("project.json written in the job folder",any(n.endswith("/project.json") for n in names),names)
     ok("the projector video is saved as a file",any("/assets/" in n and n.endswith(".webm") and f[n]>1000 for n in names),names)
     d0=await t.ev("cur.dir"); ok("the project has a folder name",bool(d0),d0)
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvjob');0"); await t.wait(300)
     ok("with a folder the panel names the job folder",await t.ev("/in your project folder as/.test($('popB').textContent)"))
     # exports are copied
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     async with pg.expect_download(timeout=20000) as dl:
         await pg.click("[data-act=pSave]")
     d=await dl.value; await t.wait(1200)
@@ -39,8 +40,8 @@ async def run(br,site,fx):
     f=await files(t)
     wk=[n for n in f if "/exports/" in "/"+n and n.endswith("-walkaround.html")]
     ok("the walk-around copy is in exports/ and not empty",bool(wk) and f[wk[0]]>100000,wk)
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
-    await t.ev("KITSHOW=true;openTool('addshape',true);0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvkit');0"); await t.wait(300)
+    await t.ev("KITSHOW=true;openTool('pvkit',true);0"); await t.wait(300)
     async with pg.expect_download(timeout=20000) as dl:
         await pg.click("[data-act=kitSave]")
     await dl.value; await t.wait(1000)
@@ -55,7 +56,7 @@ async def run(br,site,fx):
     for o in j["objects"]:
         if o["type"]=="projector": o["position"]=[1,1.8,3]
     tf=os.path.join(tempfile.mkdtemp(),"e.previz.json"); open(tf,"w").write(json.dumps(j))
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(200)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(200)
     await pg.set_input_files("#sceneUpd",tf); await t.wait(600)
     await pg.click("[data-act=updApply]"); await t.wait(1500)
     notes=await t.ev("""(async function(){var dh=await FOLD.h.getDirectoryHandle(cur.dir);var fh=await dh.getFileHandle('job-notes.md');return await (await fh.getFile()).text()})()""")

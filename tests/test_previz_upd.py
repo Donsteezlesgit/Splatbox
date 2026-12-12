@@ -36,7 +36,7 @@ async def run(br,site,fx):
     sound_sp=[o for o in e["objects"] if o["type"]=="speaker" and not o["speaker"].get("videoOfId")][0]
     e["objects"]=[o for o in e["objects"] if o is not sound_sp]+[{"id":"newbox1","name":"New box","type":"box","position":[2,0.5,0],"rotationDeg":[0,0,0],"size":[1,1,1]}]
     before=await t.ev("OBJS.map(function(o){return o.id})")
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     await pg.set_input_files("#sceneUpd",wr(e)); await t.wait(600)
     txt=await t.ev("$('popB').textContent")
     ok("preview lists the moved projector",("Projector 1" in txt) and "moved" in txt and "throw ratio" in txt,txt[:300])
@@ -64,7 +64,7 @@ async def run(br,site,fx):
     ok("redo applies it again",await t.ev("OBJS.filter(isProj)[0].pos[0]")==1.0 and await t.ev("!!findObj('newbox1')"))
     # keep-those variant and nothing-to-do
     j2=await t.ev("sceneJSON()")
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(200)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(200)
     await pg.set_input_files("#sceneUpd",wr(j2)); await t.wait(600)
     ok("same file: nothing to apply",await t.ev("/Nothing in this file is different/.test($('popB').textContent)") and await t.ev("!$('popB').querySelector('[data-act=updApply]')"))
     await pg.click("[data-act=updCancel]"); await t.wait(200)
@@ -110,7 +110,7 @@ async def run(br,site,fx):
     ok("kit list gives throw ratio, picture size and lumens",("throw ratio" in kt) and ("lumens" in kt) and (" m from " in kt),kt[:600])
     ok("kit list says whether the model lens fits",("this scene fits." in kt) or ("does NOT fit" in kt),kt)
     ok("kit list names what the speaker plays",("Plays the sound of the video" in kt),kt)
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(200)
+    await t.ev("closeTool();openTool('pvkit');0"); await t.wait(200)
     await pg.click("[data-act=kitToggle]"); await t.wait(300)
     ok("the kit list shows in the panel and can be copied or saved",await t.ev("!!$('kitPre')&&!!$('popB').querySelector('[data-act=kitCopy]')&&!!$('popB').querySelector('[data-act=kitSave]')"))
     async with pg.expect_download(timeout=10000) as dl:

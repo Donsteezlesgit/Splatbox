@@ -1,6 +1,11 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 064
+- Changed: the **Pre-viz editor menus** are reorganised in the order you work. Rail: **Build** (Shapes, Lights, Camera), **Projectors** (Add projector and speaker, Kit list, Measure and cables), **Notes** (Notes and labels, Job folder), **Sliders**, **View** (Free view, Labels, Grids and axes), **Export** (Save and export, File, Capture, History).
+- Changed: the Shapes panel now only holds shapes. Scene file, exports and Update from file moved to Export > Save and export. Job folder moved to Notes. Kit list moved to Projectors. Add projector and Add speaker moved from Lights to Projectors. The Labels on/off button moved to View.
+- New: the **Objects window** in Pre-viz folds numbered groups (Balloon 01, 02 ... becomes one "Balloons (36)" row you can open, with an eye to hide or show all) and has a **search box**. A group opens by itself when you pick one of its objects. Splats mode keeps the plain list.
+
 ## Version 063
 - New: **projector sliders** in the walk-around. A slider can move a projector (across, up, along), change its throw ratio (zoom), lens shift (across, up/down), brightness, or switch it on and off. Moving, zooming or shifting a projector keeps its picture on the same target (turn "Keep the picture on its target" off for a slider to stop that). No keystone correction.
 - New: in Add > Walk-around sliders, a new slider type **Projector setting**, and an **Add the base sliders** button. The base set is made from the scene: eight sliders for each projector, a how-many slider for any group of numbered objects (three or more), and show/hide for the eight biggest shapes. Anything you already have is kept.

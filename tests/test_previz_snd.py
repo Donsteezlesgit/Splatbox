@@ -10,7 +10,7 @@ async def run(br,site,fx):
     await pg.click("#launchPreviz"); await t.wait(500)
     await pg.click("#grid .card.new >> nth=0"); await t.wait(900)
     await t.ev("""(function(){addPrim('room');var r=OBJS[OBJS.length-1];r.prim.w=10;r.prim.h=4;r.prim.d=10;rebuildPrim(r);r.pos=[0,2,0];
-      addCamera();var c=ACAM;c.pos=[0,1.5,1];c.R=rFromEuler(0,0,0);c.fov=60;closeTool();enterThru(ACAM);openTool('addlight');0})()""")
+      addCamera();var c=ACAM;c.pos=[0,1.5,1];c.R=rFromEuler(0,0,0);c.fov=60;closeTool();enterThru(ACAM);openTool('pvproj');0})()""")
     await t.wait(300)
     ok("Add has an Add speaker button",await t.ev("!!$('popB').querySelector('[data-act=oAddSpk]')"))
     n0=await t.ev("lightsData(false).n")

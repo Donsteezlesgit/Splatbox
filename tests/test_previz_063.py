@@ -48,7 +48,7 @@ async def run(br,site,fx):
     j=json.loads(await t.ev("JSON.stringify(sceneJSON())"))
     ok("scene file carries projector sliders",len([c for c in j["controls"] if c["type"]=="projector"])==17)
     # ---- walk-around
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     async with pg.expect_download(timeout=90000) as dl:
         await pg.click("[data-act=pWalk]")
     d=await dl.value; path=os.path.join(tempfile.mkdtemp(prefix="pv63-"),"w.html"); await d.save_as(path)

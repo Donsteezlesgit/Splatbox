@@ -55,7 +55,7 @@ async def run(br,site,fx):
     rec=await t.ev("(function(){var r=sceneRecs(sceneJSON()).recs,p=r.filter(function(x){return x.pj})[0];return r.filter(function(x){return x.sp}).map(function(x){return x.sp.src===p.id})})()")
     ok("importing it re-links the speakers to the projector",rec==[True,True],rec)
     # walk-around: video shrunk with its sound kept
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(400)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(400)
     async with pg.expect_download(timeout=90000) as dl:
         await pg.click("[data-act=pWalk]")
     d=await dl.value; path=os.path.join(tempfile.mkdtemp(prefix="pvv-"),"w.html"); await d.save_as(path)
@@ -85,7 +85,7 @@ async def run(br,site,fx):
     ok("the walk-around has no errors",not errs,errs[:3])
     await v.close()
     # walkthrough recording with sound
-    await t.ev("S.dur=2;S.loop=false;closeTool();openTool('addshape');0"); await t.wait(400)
+    await t.ev("S.dur=2;S.loop=false;closeTool();openTool('pvexport');0"); await t.wait(400)
     async with pg.expect_download(timeout=60000) as dl:
         await pg.click("[data-act=pRec]")
     d=await dl.value; rp=os.path.join(tempfile.mkdtemp(prefix="pvr-"),"walk"+os.path.splitext(d.suggested_filename)[1]); await d.save_as(rp)

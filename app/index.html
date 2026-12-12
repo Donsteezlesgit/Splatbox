@@ -223,7 +223,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .rdock .pop{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;max-height:none;flex:1 1 auto;min-height:0;margin:0}
 #outl{display:flex;flex-direction:column;min-height:0;background:var(--sheet);border-top:1px solid var(--line)}
 #outl header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;font:600 12px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);flex:none}
-#outl .osub{font:11px var(--font-mono);letter-spacing:0;text-transform:none}
+#outl .osub{font:11px var(--font-mono);letter-spacing:0;text-transform:none;margin-left:8px;white-space:nowrap}
 #outl .ob{overflow-y:auto;flex:1;min-height:0;padding:0 6px 8px}
 .orw{display:flex;align-items:center;gap:4px;padding:2px 4px;border-radius:8px;border:1px solid transparent;cursor:default;font:500 13px var(--font-ui);color:var(--fg)}
 .orw:hover{background:var(--raise)}.hist{display:flex;flex-direction:column;gap:2px;margin-top:8px}
@@ -233,6 +233,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .orw.msel{box-shadow:inset 3px 0 0 var(--accent)}
 .orw.sel{background:var(--raise2);border-color:var(--accent)}
 .orw.hid .on{opacity:.4}.orw.dragover{border-top:2px solid var(--accent)}
+.ogh{display:flex;align-items:center;gap:4px;padding:2px 4px;margin-top:4px;border-radius:8px;background:var(--raise);font:600 13px var(--font-ui);color:var(--fg)}.ogh .ogt{flex:1;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer;min-height:30px}.ogh button[data-ogv]{border:0;background:none;color:var(--fg);cursor:pointer}.orw.in-group{margin-left:10px}#outl .oq{flex:1;margin:0 8px;min-width:0;background:var(--raise);border:1px solid var(--line);border-radius:8px;color:var(--fg);font:13px var(--font-ui);padding:4px 8px;text-transform:none;letter-spacing:0}
 .orw .on{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .orw .on input{width:100%;font:500 13px var(--font-ui);background:var(--bg);color:var(--fg);border:1px solid var(--accent);border-radius:6px;padding:2px 6px}
 .orw button{width:28px;height:28px;border:0;background:transparent;color:var(--mute);border-radius:7px;cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
@@ -560,7 +561,7 @@ html.ax-dys body{letter-spacing:.03em;word-spacing:.1em;line-height:1.6}
       <div class="body" id="popB"></div>
     </div>
     <div class="sph" id="spOl" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the objects window"></div>
-    <section id="outl" aria-label="Objects"><header><span>Objects</span><span class="osub" id="outlN"></span><button type="button" class="btn small" id="outlMerge" hidden>Merge</button></header><div class="ob" id="outlB"></div></section>
+    <section id="outl" aria-label="Objects"><header><span>Objects</span><span class="osub" id="outlN"></span><input type="search" id="outlQ" class="oq" placeholder="Search objects" aria-label="Search objects" autocomplete="off" hidden><button type="button" class="btn small" id="outlMerge" hidden>Merge</button></header><div class="ob" id="outlB"></div></section>
   </aside>
   <nav class="rail" id="rail" aria-label="Tools"></nav>
 </div>
@@ -2602,10 +2603,10 @@ var ICON={
   camera:'<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/>',
   export:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
-var EDIT_T={sliders:1,notes:1,measure:1,addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
+var EDIT_T={pvproj:1,pvkit:1,pvexport:1,pvjob:1,pvlabels:1,sliders:1,notes:1,measure:1,addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
 var TOOLS=[["add","Bring in"],["addlight","Lights"],["addcam","Camera"],["colour","Colour"],["looks","Look"],["lens","Lens"],["fx","Depth and effects"],["lighting","Light the splats"],["display","Display"],["freeview","Free view"],["helpers","Grids and axes"],["file","File"],["capture","Capture"],["hist","History"],["objects","Transform"],["ofx","Object look"],["crop","Crop"],["select","Select"],["orient","Orient"],["lightobj","Light"],["camobj","Camera"],["dof","Depth of field"]];
 ICON.dof=ICON.depth;ICON.addshape=ICON.add;ICON.sliders=ICON.add;ICON.notes=ICON.add;ICON.measure=ICON.add;ICON.primobj=ICON.objects;
-TOOLS.push(["addshape","Shapes"],["primobj","Size and stretch"],["sliders","Walk-around sliders"],["notes","Notes and labels"],["measure","Measure and cables"]);
+TOOLS.push(["pvproj","Projectors and speakers"],["pvkit","Kit list"],["pvexport","Save and export"],["pvjob","Job folder"],["pvlabels","Labels"],["addshape","Shapes"],["primobj","Size and stretch"],["sliders","Walk-around sliders"],["notes","Notes and labels"],["measure","Measure and cables"]);
 ICON.hist='<path d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.4L4 8"/><path d="M4 3v5h5M12 8v4l3 2"/>';ICON.fx=ICON.depth;ICON.ofx=ICON.colour;
 ICON.colour='<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>';
 ICON.lens='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v4M4 12h4M20 12h-4M12 20v-4"/>';
@@ -2646,11 +2647,17 @@ function uiRestore(){
   if(g0){var ls=LASTSEC[g0];openTool(typeof ls==="string"?ls:g0)}
   if(UI.tl&&typeof TLU==="object"&&!TLU.open)tlDockOpen(true);
 }
+function railBuild(){
+  rail.innerHTML="";
 GROUPS.forEach(function(g){
   var b=document.createElement("button");b.type="button";b.className="tool";b.dataset.tool=g[0];b.setAttribute("aria-pressed","false");b.setAttribute("aria-label",g[1]);b.title=g[1];
   b.innerHTML='<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+g[3]+'</svg><span>'+g[1]+'</span>';
   rail.appendChild(b);
 });
+  Array.prototype.forEach.call(rail.children,function(b){b.setAttribute("aria-pressed",String(b.dataset.tool===curGroup))});
+}
+railBuild();
+
 function groupOf(id){
   var i,og=objGroupFor(SEL);
   for(i=0;i<GROUPS.length;i++)if(GROUPS[i][0]===id||GROUPS[i][2].indexOf(id)>=0)return GROUPS[i];
@@ -2843,11 +2850,16 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
-  addshape:function(){if(typeof UPD!=="undefined"&&UPD)return updHtml()+'<p class="lbl">Shapes</p><p class="note">Apply or cancel the update to add shapes again.</p>';return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><button class="btn small" type="button" data-act="oAddMesh">Import 3D model (.glb, .obj)</button><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change. When it comes back, use Update from file below: it changes this project to match and keeps your pictures, videos and sounds. Open scene file on the home screen opens it as a separate new project instead. Splats and imported models are not stored in it.</p><button class="btn small" type="button" data-act="updPick">Update this project from a scene file\u2026</button><p class="lbl">Job folder</p>'+(jobActive()?'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">This project is in your project folder as <b>'+esc(cur.dir)+'</b>. Exports are also copied into its exports folder, and job-notes.md there is kept up to date.</p><button class="btn small" type="button" data-act="jobNotes">Write job notes now</button>':'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">Not in a project folder, so exports only go to your downloads. Set a project folder on the Home screen (a Dropbox folder works) and this project becomes a job folder.</p>')+'<button class="btn small" type="button" data-act="jobCopy">Copy job notes</button><p class="lbl">Kit list</p><button class="btn small" type="button" data-act="kitToggle">'+(KITSHOW?'Hide':'Show')+' kit list</button>'+(KITSHOW?'<pre class="note" id="kitPre" style="white-space:pre-wrap;user-select:text">'+esc(kitText())+'</pre><button class="btn small" type="button" data-act="kitCopy">Copy kit list</button><button class="btn small" type="button" data-act="kitSave">Save kit list (.txt)</button>':'')+'<p class="note">What the scene needs: projectors with throw ratio, picture size and brightness, speakers, cameras. Copy it to Claude to get kit suggested, or give Claude the projector models you are choosing between and they come back in the scene file.</p>'},
+  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><button class="btn small" type="button" data-act="oAddMesh">Import 3D model (.glb, .obj)</button><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p>'},
+  pvproj:function(){return '<p class="lbl">Add</p><div class="row2"><button class="btn small" type="button" data-act="oAddProj">Add projector</button><button class="btn small" type="button" data-act="oAddSpk">Add speaker</button></div><p class="note">Click a projector in the Objects window to set its lens, brightness, picture and where it aims. A speaker can play the sound of a projector\'s video.</p>'},
+  pvexport:function(){if(typeof UPD!=="undefined"&&UPD)return updHtml();return '<p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change. When it comes back, use Update from file below: it changes this project to match and keeps your pictures, videos and sounds. Open scene file on the home screen opens it as a separate new project instead. Splats and imported models are not stored in it.</p><button class="btn small" type="button" data-act="updPick">Update this project from a scene file\u2026</button>'},
+  pvjob:function(){return ''+(jobActive()?'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">This project is in your project folder as <b>'+esc(cur.dir)+'</b>. Exports are also copied into its exports folder, and job-notes.md there is kept up to date.</p><button class="btn small" type="button" data-act="jobNotes">Write job notes now</button>':'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">Not in a project folder, so exports only go to your downloads. Set a project folder on the Home screen (a Dropbox folder works) and this project becomes a job folder.</p>')+'<button class="btn small" type="button" data-act="jobCopy">Copy job notes</button>'},
+  pvkit:function(){return '<button class="btn small" type="button" data-act="kitToggle">'+(KITSHOW?'Hide':'Show')+' kit list</button>'+(KITSHOW?'<pre class="note" id="kitPre" style="white-space:pre-wrap;user-select:text">'+esc(kitText())+'</pre><button class="btn small" type="button" data-act="kitCopy">Copy kit list</button><button class="btn small" type="button" data-act="kitSave">Save kit list (.txt)</button>':'')+'<p class="note">What the scene needs: projectors with throw ratio, picture size and brightness, speakers, cameras. Copy it to Claude to get kit suggested, or give Claude the projector models you are choosing between and they come back in the scene file.</p>'},
+  pvlabels:function(){var lab=OBJS.filter(function(q){return q.label});return '<button class="btn small" type="button" data-act="lblToggle">'+(LBLON?'Hide labels in the editor':'Show labels in the editor')+'</button><p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Labels float over objects in the editor (not when you look through a camera) and in the walk-around. '+(lab.length?lab.length+' labelled. Add or change a label under Notes.':'None yet. Add one under Notes.')+'</p>'},
   primobj:function(){var o=SEL&&SEL.kind==="mesh"?SEL:null;if(!o)return '<p class="note">Pick a shape or a 3D model to set its size and stretch.</p>';
     var h=o.prim?'<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>':'';
     return h+'<p class="lbl">Stretch (x, y, z, on top of Scale)</p><div class="xyz">'+numIn("nx","0.05")+numIn("ny","0.05")+numIn("nz","0.05")+'</div><button class="btn small" type="button" data-act="nReset">Reset stretch</button><p class="note">Stretch each direction on its own. 1 means none. The model keeps its own up and sideways; turn it first if you want a different direction stretched.</p>'},
-  addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div><p class="lbl">Projectors and sound</p><div class="row2"><button class="btn small" type="button" data-act="oAddProj">Add projector</button><button class="btn small" type="button" data-act="oAddSpk">Add speaker</button></div>'+(OBJS.some(function(q){return isLight(q)&&!q.pj&&!q.sp})?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
+  addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div>'+(APPMODE==="previz"?'':'<p class="lbl">Projectors and sound</p><div class="row2"><button class="btn small" type="button" data-act="oAddProj">Add projector</button><button class="btn small" type="button" data-act="oAddSpk">Add speaker</button></div>')+(OBJS.some(function(q){return isLight(q)&&!q.pj&&!q.sp})?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
   lighting:function(){return sl("lit","Light the splats",0,1,0.05)+sl("amb","Ambient light",0,1,0.05)+'<p class="note">Splats have their lighting baked in. "Light the splats" estimates surface direction from each splat, so sun and point lights add a rough relight. At 0 your scan looks exactly as captured. 3D models are always lit. Add lights from the Add page.</p>'},
   lightobj:function(){
     var o=SEL&&isLight(SEL)?SEL:null,h="";
@@ -3173,10 +3185,10 @@ $("popB").addEventListener("click",function(e){
   else if(a==="updPick")$("sceneUpd").click();
   else if(a==="updApply")updApply(false);
   else if(a==="updApplyRm")updApply(true);
-  else if(a==="updCancel"){UPD=null;openTool("addshape",true)}
+  else if(a==="updCancel"){UPD=null;openTool("pvexport",true)}
   else if(a==="jobNotes"){jobLog("Notes refreshed");jobNotesWrite().then(function(w){setStatus(w?"Wrote job-notes.md in the job folder.":"Couldn't write the notes.",w?"ok":"warn")})}
   else if(a==="jobCopy"){var jt=jobNotesText();try{navigator.clipboard.writeText(jt).then(function(){setStatus("Job notes copied.","ok")},function(){setStatus("Couldn't copy.","warn")})}catch(_){setStatus("Couldn't copy.","warn")}}
-  else if(a==="kitToggle"){KITSHOW=!KITSHOW;openTool("addshape",true)}
+  else if(a==="kitToggle"){KITSHOW=!KITSHOW;openTool("pvkit",true)}
   else if(a==="kitCopy"){var kt=kitText();try{navigator.clipboard.writeText(kt).then(function(){setStatus("Kit list copied.","ok")},function(){setStatus("Couldn't copy. Select the text and copy it by hand.","warn")})}catch(_){setStatus("Couldn't copy. Select the text and copy it by hand.","warn")}}
   else if(a==="kitSave"){jobSave(new Blob([kitText()],{type:"text/plain"}),String((cur&&cur.name)||"previz").replace(/[^\w-]+/g,"_").slice(0,40)+".kit-list.txt","Kit list saved");setStatus("Saved the kit list.","ok")}
   else if(a==="pRec"){if(!THRU&&curCam())enterThru(curCam());startRecord()}
@@ -6115,14 +6127,34 @@ function ibAction(a){
 var OUTL_SIG="",OUTL_T=0,OUTL_DRAG=null,OUTL_DUP=false,MSEL=[];
 var OKIND={splat:"Splat",mesh:"Model",camera:"Camera",sun:"Sun",point:"Light",spot:"Spot"};
 var EYE_I='<svg class="i" viewBox="0 0 24 24" width="18" height="18"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYEX_I='<svg class="i" viewBox="0 0 24 24" width="18" height="18"><path d="M3 3l18 18M10.6 6.2A9.5 9.5 0 0112 6c6.4 0 10 6 10 6a17 17 0 01-3.3 3.9M6.6 7.6C3.9 9.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 004.2-.9"/></svg>',LOCK_I='<svg class="i" viewBox="0 0 24 24" width="17" height="17"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',CAM_I='<svg class="i" viewBox="0 0 24 24" width="17" height="17"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/></svg>';
-function outlSig(){return OBJS.map(function(o){return o.id+"|"+o.name+"|"+(o.vis?1:0)+(o.locked?"L":"")+"|"+o.kind}).join(",")+"#"+(SEL?SEL.id:"")+(THRU&&ACAM?"T"+ACAM.id:"")+"M"+(MSEL||[]).map(function(o){return o.id}).join(".")}
+function outlSig(){return OBJS.map(function(o){return o.id+"|"+o.name+"|"+(o.vis?1:0)+(o.locked?"L":"")+"|"+o.kind}).join(",")+"#"+(SEL?SEL.id:"")+(THRU&&ACAM?"T"+ACAM.id:"")+"M"+(MSEL||[]).map(function(o){return o.id}).join(".")+"G"+Object.keys(OGOPEN).filter(function(k){return OGOPEN[k]}).join(",")+"Q"+OSEARCH+APPMODE}
+function orwHtml(o){
+  return '<div class="orw'+(o===SEL?' sel':'')+(MSEL.indexOf(o)>=0?' msel':'')+(o.vis?'':' hid')+'" draggable="true" data-oid="'+o.id+'"><button type="button" data-oa="vis" aria-pressed="'+(!o.vis)+'" aria-label="'+(o.vis?'Hide':'Show')+' '+esc(o.name)+'" title="'+(o.vis?'Hide':'Show')+'">'+(o.vis?EYE_I:EYEX_I)+'</button><button type="button" data-oa="lock" aria-pressed="'+(!!o.locked)+'" aria-label="'+(o.locked?'Unlock':'Lock')+' '+esc(o.name)+'" title="Lock so it can\'t be picked or moved">'+LOCK_I+'</button><span class="on" title="Double-click to rename">'+esc(o.name)+'</span><span class="ok">'+(o.prim?"shape":o.pj?"Projector":o.sp?"Speaker":(OKIND[o.kind]||o.kind))+'</span>'+(o.kind==="camera"?'<button type="button" data-oa="thru" aria-pressed="'+(THRU&&ACAM===o)+'" aria-label="Look through '+esc(o.name)+'" title="Look through this camera">'+CAM_I+'</button>':'')+'<button type="button" class="kd" data-kall="'+o.id+'" aria-label="Keyframe every setting of '+esc(o.name)+'" title="Keyframe every animatable setting of this object at the playhead. Click again when filled to remove them"></button><button type="button" data-oa="del" aria-label="Delete '+esc(o.name)+'" title="Delete this object">\u2715</button></div>';
+}
+/* V064: in Pre-viz, numbered objects (Balloon 01, Balloon 02, ...) fold into one row, and there is a search box */
+var OGOPEN={},OSEARCH="";
+function ogBase(o){var b=String(o.name||"").replace(/[\s_-]*\d+$/,"");return b&&b!==o.name?b:""}
+function outlRows(){
+  var q=OSEARCH.trim().toLowerCase(),out=[],seen={},cnt={};
+  if(APPMODE!=="previz")return OBJS.map(orwHtml);
+  OBJS.forEach(function(o){var g=ogBase(o);if(g)cnt[g]=(cnt[g]||0)+1});
+  if(q){OBJS.forEach(function(o){if(String(o.name||"").toLowerCase().indexOf(q)>=0)out.push(orwHtml(o))});return out}
+  OBJS.forEach(function(o){
+    var g=ogBase(o);
+    if(!g||cnt[g]<3){out.push(orwHtml(o));return}
+    if(seen[g])return;seen[g]=1;
+    var mem=OBJS.filter(function(x){return ogBase(x)===g}),open=!!OGOPEN[g]||(SEL&&mem.indexOf(SEL)>=0),vis=mem.some(function(x){return x.vis});
+    out.push('<div class="ogh" data-og="'+esc(g)+'"><button type="button" class="ogt" data-og="'+esc(g)+'" aria-expanded="'+open+'">'+(open?"\u25be":"\u25b8")+' '+esc(g)+'s <span class="osub">('+mem.length+')</span></button><button type="button" data-ogv="'+esc(g)+'" aria-pressed="'+(!vis)+'" aria-label="'+(vis?"Hide":"Show")+' all '+esc(g)+'s" title="'+(vis?"Hide":"Show")+' all">'+(vis?EYE_I:EYEX_I)+'</button></div>');
+    if(open)mem.forEach(function(x){out.push(orwHtml(x))});
+  });
+  return out;
+}
 function renderOutl(force){
   var el=$("outlB");if(!el||$("editor").hidden)return;var sg=outlSig();if(!force&&sg===OUTL_SIG)return;
   if(el.querySelector("input"))return;OUTL_SIG=sg;
   $("outlN").textContent=OBJS.length+(OBJS.length===1?" object":" objects");
-  el.innerHTML=OBJS.length?OBJS.map(function(o){
-    return '<div class="orw'+(o===SEL?' sel':'')+(MSEL.indexOf(o)>=0?' msel':'')+(o.vis?'':' hid')+'" draggable="true" data-oid="'+o.id+'"><button type="button" data-oa="vis" aria-pressed="'+(!o.vis)+'" aria-label="'+(o.vis?'Hide':'Show')+' '+esc(o.name)+'" title="'+(o.vis?'Hide':'Show')+'">'+(o.vis?EYE_I:EYEX_I)+'</button><button type="button" data-oa="lock" aria-pressed="'+(!!o.locked)+'" aria-label="'+(o.locked?'Unlock':'Lock')+' '+esc(o.name)+'" title="Lock so it can\'t be picked or moved">'+LOCK_I+'</button><span class="on" title="Double-click to rename">'+esc(o.name)+'</span><span class="ok">'+(o.prim?"shape":o.pj?"Projector":o.sp?"Speaker":(OKIND[o.kind]||o.kind))+'</span>'+(o.kind==="camera"?'<button type="button" data-oa="thru" aria-pressed="'+(THRU&&ACAM===o)+'" aria-label="Look through '+esc(o.name)+'" title="Look through this camera">'+CAM_I+'</button>':'')+'<button type="button" class="kd" data-kall="'+o.id+'" aria-label="Keyframe every setting of '+esc(o.name)+'" title="Keyframe every animatable setting of this object at the playhead. Click again when filled to remove them"></button><button type="button" data-oa="del" aria-label="Delete '+esc(o.name)+'" title="Delete this object">\u2715</button></div>';
-  }).join(""):'<p class="note" style="padding:8px 10px">Nothing here yet. Add a splat, model, light or camera.</p>';
+  var rows=outlRows();
+  el.innerHTML=rows.length?rows.join(""):(OBJS.length?'<p class="note" style="padding:8px 10px">Nothing matches that search.</p>':'<p class="note" style="padding:8px 10px">Nothing here yet. Add a splat, model, light or camera.</p>');
   mergeBtn();
 }
 function mergeBtn(){var b=$("outlMerge");if(!b)return;var n=MSEL.length;b.hidden=n<2;b.textContent="Merge "+n}
@@ -6132,6 +6164,10 @@ function outlSelect(o){
   Array.prototype.forEach.call($("outlB").querySelectorAll(".orw"),function(r){r.classList.toggle("sel",r.dataset.oid===o.id)});OUTL_SIG=outlSig();
 }
 $("outlB").addEventListener("click",function(e){
+  var gb=e.target.closest("[data-ogv]");
+  if(gb){var gn=gb.dataset.ogv,gm=OBJS.filter(function(x){return ogBase(x)===gn}),on=!gm.some(function(x){return x.vis});gm.forEach(function(x){x.vis=on});persistObjs();dirty=true;buildHelpers();renderOutl(true);return}
+  var gt=e.target.closest("[data-og]");
+  if(gt&&!e.target.closest(".orw")){OGOPEN[gt.dataset.og]=!OGOPEN[gt.dataset.og];renderOutl(true);return}
   var row=e.target.closest(".orw");if(!row)return;var o=findObj(row.dataset.oid);if(!o)return;
   var b=e.target.closest("button");
   if(b&&b.dataset.kall){e.stopPropagation();tlKeyAllToggle(o);return}
@@ -6148,6 +6184,7 @@ $("outlB").addEventListener("click",function(e){
   outlSelect(o);
 });
 $("outlMerge").addEventListener("click",function(){mergeObjects(MSEL.slice())});
+$("outlQ").addEventListener("input",function(){OSEARCH=this.value;renderOutl(true)});
 $("outlB").addEventListener("dblclick",function(e){
   var nm=e.target.closest(".on");if(!nm)return;var row=nm.closest(".orw"),o=findObj(row.dataset.oid);if(!o)return;
   nm.innerHTML='<input type="text" maxlength="40" value="'+esc(o.name)+'" aria-label="Rename">';var inp=nm.firstChild;inp.focus();inp.select();
@@ -6871,7 +6908,7 @@ function updRestore(o,rec){
 }
 function updAfter(){
   persistObjs();HREBASE=true;OUTL_SIG="";if(typeof renderOutl==="function")renderOutl(true);refreshObjs();regrade();camUI();dirty=true;
-  if(curTool==="addshape")openTool("addshape",true);
+  if(curTool==="pvexport")openTool("pvexport",true);
 }
 function updApply(rm){
   var P=UPD;if(!P||!cur)return Promise.resolve();
@@ -6925,7 +6962,7 @@ function updApply(rm){
 function updFromFile(file){
   return file.text().then(function(txt){
     var j=JSON.parse(txt);UPD=updPlan(j,file.name.replace(/\.previz\.json$|\.json$/i,""));
-    openTool("addshape",true);
+    openTool("pvexport",true);
   }).catch(function(err){UPD=null;setStatus(err&&err.message?err.message:"Couldn't read that file.","bad")});
 }
 /* kit list: what the scene needs, as plain text to copy or save */
@@ -7047,7 +7084,7 @@ PANES.notes=function(){
   var o=SEL&&!isCam(SEL)?SEL:null,lab=OBJS.filter(function(q){return q.label});
   return '<p class="lbl">Project notes</p><textarea class="txt" data-nt="1" rows="7" maxlength="4000" aria-label="Project notes" placeholder="Venue facts, call notes, what is guessed. Shown as a Notes button in the walk-around.">'+esc((cur&&cur.notes)||"")+'</textarea>'+
    '<p class="lbl">Label for the selected object</p>'+(o?'<input class="txt" type="text" data-lbl="1" maxlength="60" aria-label="Label" placeholder="Text shown above '+esc(o.name)+'" value="'+esc(o.label||"")+'">':'<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Pick an object in the Objects window to give it a label.</p>')+
-   '<button class="btn small" type="button" data-act="lblToggle">'+(LBLON?"Hide labels in the editor":"Show labels in the editor")+'</button><p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Labels float over objects in the editor (not when you look through a camera) and in the walk-around. '+(lab.length?lab.length+' labelled: '+esc(lab.slice(0,8).map(function(q){return q.label}).join(", "))+(lab.length>8?", and more":""):"None yet.")+'</p>';
+   '<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Labels float over objects in the editor and in the walk-around. Turn them on or off under View, Labels. '+(lab.length?lab.length+' labelled: '+esc(lab.slice(0,8).map(function(q){return q.label}).join(", "))+(lab.length>8?", and more":""):"None yet.")+'</p>';
 };
 var MS={a:"",b:"",slack:2,cables:"10, 15, 35"};
 function msObjs(){return OBJS.filter(function(o){return !isCam(o)||true})}
@@ -7086,7 +7123,7 @@ $("popB").addEventListener("click",function(e){
   else if(a==="ctlEdit"){var c=(cur.controls||[])[+el.dataset.i];if(c){CTLD={i:+el.dataset.i,type:c.type,label:c.label,targets:c.targets.join(", "),axis:c.axis||"x",prop:c.prop||"x",aim:c.aim===false?"no":"yes",min:c.min!=null?c.min:"",max:c.max!=null?c.max:"",step:c.step!=null?c.step:""};openTool("sliders",true)}}
   else if(a==="ctlBase"){var nb=ctlBase();persistObjs();dirty=true;openTool("sliders",true);setStatus(nb?nb+" sliders added.":"The base set is already there.","ok")}
   else if(a==="ctlDel"){var L=cur.controls||[];L.splice(+el.dataset.i,1);if(!L.length)delete cur.controls;CTLD={i:-1,type:"toggle",label:"",targets:"",axis:"x",prop:"x",aim:"yes",min:"",max:"",step:""};persistObjs();dirty=true;openTool("sliders",true)}
-  else if(a==="lblToggle"){LBLON=!LBLON;dirty=true;openTool("notes",true)}
+  else if(a==="lblToggle"){LBLON=!LBLON;dirty=true;openTool("pvlabels",true)}
   else if(a==="ctlCancel"){CTLD={i:-1,type:"toggle",label:"",targets:"",axis:"x",prop:"x",aim:"yes",min:"",max:"",step:""};openTool("sliders",true)}
   else if(a==="ctlSave"){
     var d=CTLD,ts=ctlTargets(d.targets);
@@ -7103,16 +7140,18 @@ $("popB").addEventListener("click",function(e){
 /* V062: the Pre-viz editor hides the splat-only tools (Bring in splats and photos, Look, Light the splats, Display render modes) */
 var PVHIDE={add:1,looks:1,colour:1,lens:1,fx:1,lighting:1,display:1},GROUPS0=GROUPS.map(function(g){return g.slice(0,2).concat([g[2].slice()],g.slice(3))});
 var PVONLY={sliders:1,notes:1,measure:1};
+/* V064: the Pre-viz rail, in the order you work: build the room, set up projectors and kit, write notes, make sliders, check the view, then save and export */
+var PVGROUPS=[["pvb","Build",["addshape","addlight","addcam"],ICON.add],["pvk","Projectors",["pvproj","pvkit","measure"],ICON.display],["pvn","Notes",["notes","pvjob"],ICON.file],["pvs","Sliders",["sliders"],ICON.orient],["pvv","View",["freeview","pvlabels","helpers"],ICON.objects],["pve","Export",["pvexport","file","capture","hist"],ICON.capture]];
 function pvTrim(on){
-  GROUPS.forEach(function(g,i){
-    var keep=GROUPS0[i][2].filter(function(t){return on?!PVHIDE[t]:!PVONLY[t]});
-    g[2].length=0;keep.forEach(function(t){g[2].push(t)});
-    var b=rail.children[i];if(b)b.style.display=(on&&!keep.length)?"none":"";
-    if(LASTSEC[g[0]]&&keep.indexOf(LASTSEC[g[0]])<0)delete LASTSEC[g[0]];
-  });
+  var src=on?PVGROUPS:GROUPS0;
+  GROUPS.length=0;
+  src.forEach(function(g){GROUPS.push([g[0],g[1],g[2].filter(function(t){return on||!PVONLY[t]}),g[3]])});
+  railBuild();
+  Object.keys(LASTSEC).forEach(function(k){var g=GROUPS.filter(function(x){return x[0]===k})[0];if(!g||(LASTSEC[k]&&g[2].indexOf(LASTSEC[k])<0))delete LASTSEC[k]});
+  if(curGroup&&!GROUPS.some(function(x){return x[0]===curGroup})&&curGroup.indexOf("o-")!==0)closeTool();
 }
 function setAppMode(m,noRender){
-  APPMODE=m==="previz"?"previz":"splats";pvTrim(APPMODE==="previz");
+  APPMODE=m==="previz"?"previz":"splats";pvTrim(APPMODE==="previz");$("outlQ").hidden=APPMODE!=="previz";if(APPMODE!=="previz"){OSEARCH="";$("outlQ").value=""}try{renderOutl(true)}catch(_){}
   try{sessionStorage.setItem("sb.launched",APPMODE)}catch(_){}
   $("launch").hidden=true;
   $("homeScene").hidden=APPMODE!=="previz";

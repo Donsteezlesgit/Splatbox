@@ -23,8 +23,8 @@ async def run(br,site,fx):
     await pg.goto(site.url+"index.html"); await t.wait(900)
     await pg.click("#launchPreviz"); await t.wait(400)
     # ---- cleanup
-    ok("Pre-viz hides the Look tools",await t.ev("GROUPS.filter(function(g){return g[0]==='look'})[0][2].length===0&&Array.prototype.some.call(rail.children,function(b){return b.dataset.tool==='look'&&b.style.display==='none'})"))
-    ok("Add has Shapes, sliders, notes, measure but no splat Bring in",await t.ev("(function(){var a=GROUPS[0][2];return a.indexOf('add')<0&&a.indexOf('addshape')>=0&&a.indexOf('sliders')>=0&&a.indexOf('notes')>=0&&a.indexOf('measure')>=0})()"))
+    ok("Pre-viz has no Look group",await t.ev("!GROUPS.some(function(g){return g[0]==='look'})&&!Array.prototype.some.call(rail.children,function(b){return b.dataset.tool==='look'})"))
+    ok("the rail is Build, Projectors, Notes, Sliders, View, Export",await t.ev("GROUPS.map(function(g){return g[1]}).join()")=="Build,Projectors,Notes,Sliders,View,Export",await t.ev("GROUPS.map(function(g){return g[1]}).join()"))
     ok("Light the splats and Display are gone",await t.ev("GROUPS.every(function(g){return g[2].indexOf('lighting')<0&&g[2].indexOf('display')<0})"))
     await pg.set_input_files("#sceneIn",sp); await t.wait(2500)
     await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
@@ -113,7 +113,7 @@ async def run(br,site,fx):
         if x["id"]=="pa": x["label"]="Renamed label"; x["projector"]["off"]=True
     j2["notes"]="Updated notes"
     up=os.path.join(tempfile.mkdtemp(),"u.previz.json"); json.dump(j2,open(up,"w"))
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     await pg.set_input_files("#sceneUpd",up); await t.wait(1200)
     ok("the update preview mentions notes",await t.ev("/Notes/.test($('popB').textContent)"))
     await t.ev("updApply(false);0"); await t.wait(1500)
@@ -121,7 +121,7 @@ async def run(br,site,fx):
     await t.ev("undoDo();0"); await t.wait(600)
     ok("and one undo puts the notes back",await t.ev("cur.notes")=="Venue is tight",await t.ev("cur.notes"))
     # ---- walk-around has labels, notes, sliders, grid, off
-    await t.ev("closeTool();openTool('addshape');0"); await t.wait(300)
+    await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     async with pg.expect_download(timeout=90000) as dl:
         await pg.click("[data-act=pWalk]")
     d=await dl.value; path=os.path.join(tempfile.mkdtemp(prefix="pv62-"),"w.html"); await d.save_as(path)

@@ -9,7 +9,7 @@ async def run(br,site,fx):
     await pg.goto(site.url+"index.html"); await t.wait(900)
     await pg.click("#launchPreviz"); await t.wait(500)
     await pg.click("#grid .card.new >> nth=0"); await t.wait(900)
-    await t.ev("addLight('sun');closeTool();openTool('addlight');0"); await t.wait(300)
+    await t.ev("addLight('sun');closeTool();openTool('pvproj');0"); await t.wait(300)
     ok("Add has an Add projector button",await t.ev("!!$('popB').querySelector('[data-act=oAddProj]')"))
     await pg.click("[data-act=oAddProj]"); await t.wait(400)
     ok("a projector is added and selected",await t.ev("!!SEL&&isProj(SEL)&&SEL.name==='Projector 1'"))
