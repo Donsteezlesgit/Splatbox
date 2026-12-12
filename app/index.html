@@ -2536,7 +2536,7 @@ function startRecord(){
     var type=(recorder.mimeType||recMime||"video/webm").split(";")[0],ext=type.indexOf("mp4")>=0?"mp4":"webm";
     var blob=new Blob(recChunks,{type:type});
     if(!blob.size){setStatus("The recording came out empty.","bad");return}
-    saveBlob(blob,"splatbox-"+photoName+"-"+S.cam+"."+ext);setStatus("Saved video ("+(blob.size/1e6).toFixed(1)+" MB).","ok");
+    if(APPMODE==="previz")jobSave(blob,"splatbox-"+photoName+"-"+S.cam+"."+ext,"Walkthrough video recorded");else saveBlob(blob,"splatbox-"+photoName+"-"+S.cam+"."+ext);setStatus("Saved video ("+(blob.size/1e6).toFixed(1)+" MB).","ok");
   };
   recorder.start(250);setStatus("Recording…");startAnim(true);
 }
@@ -2762,7 +2762,7 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
-  addshape:function(){if(typeof UPD!=="undefined"&&UPD)return updHtml()+'<p class="lbl">Shapes</p><p class="note">Apply or cancel the update to add shapes again.</p>';return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change. When it comes back, use Update from file below: it changes this project to match and keeps your pictures, videos and sounds. Open scene file on the home screen opens it as a separate new project instead. Splats and imported models are not stored in it.</p><button class="btn small" type="button" data-act="updPick">Update this project from a scene file\u2026</button><p class="lbl">Kit list</p><button class="btn small" type="button" data-act="kitToggle">'+(KITSHOW?'Hide':'Show')+' kit list</button>'+(KITSHOW?'<pre class="note" id="kitPre" style="white-space:pre-wrap;user-select:text">'+esc(kitText())+'</pre><button class="btn small" type="button" data-act="kitCopy">Copy kit list</button><button class="btn small" type="button" data-act="kitSave">Save kit list (.txt)</button>':'')+'<p class="note">What the scene needs: projectors with throw ratio, picture size and brightness, speakers, cameras. Copy it to Claude to get kit suggested, or give Claude the projector models you are choosing between and they come back in the scene file.</p>'},
+  addshape:function(){if(typeof UPD!=="undefined"&&UPD)return updHtml()+'<p class="lbl">Shapes</p><p class="note">Apply or cancel the update to add shapes again.</p>';return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change. When it comes back, use Update from file below: it changes this project to match and keeps your pictures, videos and sounds. Open scene file on the home screen opens it as a separate new project instead. Splats and imported models are not stored in it.</p><button class="btn small" type="button" data-act="updPick">Update this project from a scene file\u2026</button><p class="lbl">Job folder</p>'+(jobActive()?'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">This project is in your project folder as <b>'+esc(cur.dir)+'</b>. Exports are also copied into its exports folder, and job-notes.md there is kept up to date.</p><button class="btn small" type="button" data-act="jobNotes">Write job notes now</button>':'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">Not in a project folder, so exports only go to your downloads. Set a project folder on the Home screen (a Dropbox folder works) and this project becomes a job folder.</p>')+'<button class="btn small" type="button" data-act="jobCopy">Copy job notes</button><p class="lbl">Kit list</p><button class="btn small" type="button" data-act="kitToggle">'+(KITSHOW?'Hide':'Show')+' kit list</button>'+(KITSHOW?'<pre class="note" id="kitPre" style="white-space:pre-wrap;user-select:text">'+esc(kitText())+'</pre><button class="btn small" type="button" data-act="kitCopy">Copy kit list</button><button class="btn small" type="button" data-act="kitSave">Save kit list (.txt)</button>':'')+'<p class="note">What the scene needs: projectors with throw ratio, picture size and brightness, speakers, cameras. Copy it to Claude to get kit suggested, or give Claude the projector models you are choosing between and they come back in the scene file.</p>'},
   primobj:function(){var o=SEL&&SEL.kind==="mesh"?SEL:null;if(!o)return '<p class="note">Pick a shape or a 3D model to set its size and stretch.</p>';
     var h=o.prim?'<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>':'';
     return h+'<p class="lbl">Stretch (x, y, z, on top of Scale)</p><div class="xyz">'+numIn("nx","0.05")+numIn("ny","0.05")+numIn("nz","0.05")+'</div><button class="btn small" type="button" data-act="nReset">Reset stretch</button><p class="note">Stretch each direction on its own. 1 means none. The model keeps its own up and sideways; turn it first if you want a different direction stretched.</p>'},
@@ -3093,9 +3093,11 @@ $("popB").addEventListener("click",function(e){
   else if(a==="updApply")updApply(false);
   else if(a==="updApplyRm")updApply(true);
   else if(a==="updCancel"){UPD=null;openTool("addshape",true)}
+  else if(a==="jobNotes"){jobLog("Notes refreshed");jobNotesWrite().then(function(w){setStatus(w?"Wrote job-notes.md in the job folder.":"Couldn't write the notes.",w?"ok":"warn")})}
+  else if(a==="jobCopy"){var jt=jobNotesText();try{navigator.clipboard.writeText(jt).then(function(){setStatus("Job notes copied.","ok")},function(){setStatus("Couldn't copy.","warn")})}catch(_){setStatus("Couldn't copy.","warn")}}
   else if(a==="kitToggle"){KITSHOW=!KITSHOW;openTool("addshape",true)}
   else if(a==="kitCopy"){var kt=kitText();try{navigator.clipboard.writeText(kt).then(function(){setStatus("Kit list copied.","ok")},function(){setStatus("Couldn't copy. Select the text and copy it by hand.","warn")})}catch(_){setStatus("Couldn't copy. Select the text and copy it by hand.","warn")}}
-  else if(a==="kitSave"){saveBlob(new Blob([kitText()],{type:"text/plain"}),String((cur&&cur.name)||"previz").replace(/[^\w-]+/g,"_").slice(0,40)+".kit-list.txt");setStatus("Saved the kit list.","ok")}
+  else if(a==="kitSave"){jobSave(new Blob([kitText()],{type:"text/plain"}),String((cur&&cur.name)||"previz").replace(/[^\w-]+/g,"_").slice(0,40)+".kit-list.txt","Kit list saved");setStatus("Saved the kit list.","ok")}
   else if(a==="pRec"){if(!THRU&&curCam())enterThru(curCam());startRecord()}
   else if(a==="spPick"&&SEL&&isSpk(SEL))$("objSnd").click();
   else if(a==="spClear"&&SEL&&isSpk(SEL))spClearFile(SEL);
@@ -6483,7 +6485,7 @@ function sceneJSON(){
 }
 function saveSceneFile(){
   var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz";
-  saveBlob(new Blob([JSON.stringify(j,null,2)],{type:"application/json"}),nm+".previz.json");
+  jobSave(new Blob([JSON.stringify(j,null,2)],{type:"application/json"}),nm+".previz.json","Scene file saved");
   setStatus("Saved a scene file: "+j.objects.filter(function(x){return x.type!=="splat"&&x.type!=="model"}).length+" objects, metres, Y up.","ok");
 }
 /* GLB for Cinema 4D / Unreal / Blender: metres, Y up, shapes keep their names; cameras and lights come as glTF cameras and KHR_lights_punctual. */
@@ -6538,7 +6540,7 @@ function buildGLB(){
 }
 function exportGLB(){
   var r=buildGLB(),nm=String((cur&&cur.name)||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz";
-  saveBlob(new Blob([r.bytes],{type:"model/gltf-binary"}),nm+".glb");
+  jobSave(new Blob([r.bytes],{type:"model/gltf-binary"}),nm+".glb","GLB exported");
   setStatus("Saved the .glb (metres, Y up)"+(r.skipped?". "+r.skipped+" splat/model object"+(r.skipped>1?"s are":" is")+" not in it":"")+".","ok");
 }
 /* pictures for the walk-around: images are kept (large ones re-encoded as jpeg), videos are shrunk by playing them once into a smaller recording */
@@ -6599,7 +6601,7 @@ function exportWalkaround(){
     var html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+String(j.name).replace(/[<&>]/g,"")+' (pre-viz)</title></head><body><canvas id="c"></canvas>\n'+
       '<script>/* three.js (MIT licence)\n'+esc(a[2]).replace(/\*\//g,"* /")+'\n*/<\/script>\n<script>'+esc(a[0])+'<\/script>\n<script id="scene" type="application/json">'+esc(JSON.stringify(j))+'<\/script>\n<script>'+esc(a[1])+'<\/script></body></html>';
     var out=new Blob([html],{type:"text/html"}),mb=function(n){return (n/1048576).toFixed(1)+" MB"},vn=notes.filter(function(r){return r.video&&r.to<r.from});
-    saveBlob(out,nm+"-walkaround.html");
+    jobSave(out,nm+"-walkaround.html","Walk-around exported");
     setStatus("Saved the walk-around ("+mb(out.size)+")"+(vn.length?". Video shrunk from "+mb(vn.reduce(function(x,r){return x+r.from},0))+" to "+mb(vn.reduce(function(x,r){return x+r.to},0)):"")+(over?". Only the first 2 projector pictures are in it":"")+(skip?". "+skip+" splat/model object"+(skip>1?"s are":" is")+" not in it":"")+".","ok");
   }).catch(function(err){busy(false);setStatus(err&&err.message?err.message:"Couldn't build the walk-around.","bad")});
 }
@@ -6822,6 +6824,7 @@ function updApply(rm){
         if(addAfter.length){return loadObjs(addAfter).then(updAfter)}
         updAfter();
       }});
+    jobLog("Updated from file: "+P.changed.length+" changed, "+addRecs.length+" new"+(rems.length?", "+rems.length+" removed":""),P.name);jobNotesWrite();
     var n=P.changed.length,msg="Updated: "+n+" changed, "+addRecs.length+" new"+(rems.length?", "+rems.length+" removed":"")+".";
     UPD=null;busy(false);updAfter();
     if(P.media.length)msg+=" "+P.media.length+" need"+(P.media.length>1?"":"s")+" media.";
@@ -6872,6 +6875,40 @@ function kitText(){
   lights.forEach(function(o,i){L.push((i+1)+". "+o.name+" ("+o.kind+")")});
   L.push("");L.push("These are what the pre-viz needs, not product advice. Check real models against their maker's spec sheet.");
   return L.join("\n");
+}
+/* ---------- V061: job folder. A project in the project folder is its own job folder: exports are copied into its exports folder and job-notes.md is kept up to date. ---------- */
+function jobActive(){return !!(APPMODE==="previz"&&FOLD.ok&&FOLD.h&&cur&&cur.dir)}
+function jobLog(what,file){
+  if(!cur)return;cur.jobLog=(cur.jobLog||[]);cur.jobLog.unshift({t:Date.now(),what:String(what).slice(0,80),file:file?String(file).slice(0,100):""});
+  if(cur.jobLog.length>40)cur.jobLog.length=40;saveSoon();
+}
+function jobNotesText(){
+  var L=[],d=function(t){var x=new Date(t);return x.toLocaleDateString("en-GB")+" "+x.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})};
+  L.push("# "+((cur&&cur.name)||"Pre-viz"));
+  L.push("Job notes, written by Splatbox. Updated "+d(Date.now())+". Edits here are overwritten.");L.push("");
+  L.push("## Kit list");L.push("```");L.push(kitText());L.push("```");L.push("");
+  var media=OBJS.filter(function(o){return o.blob&&(isProj(o)||isSpk(o))});
+  L.push("## Media in the project");
+  if(!media.length)L.push("None yet.");
+  media.forEach(function(o){L.push("- "+o.name+": "+((o.pj&&o.pj.file)||(o.sp&&o.sp.file)||"file")+" ("+(o.blob.size/1048576).toFixed(1)+" MB)")});
+  var want=OBJS.filter(function(o){return !o.blob&&((o.pj&&o.pj.want)||(o.sp&&o.sp.want))});
+  want.forEach(function(o){L.push("- "+o.name+" still needs: "+((o.pj&&o.pj.want)||o.sp.want))});
+  L.push("");L.push("## Log (newest first)");
+  var lg=(cur&&cur.jobLog)||[];if(!lg.length)L.push("Nothing yet.");
+  lg.forEach(function(e){L.push("- "+d(e.t)+": "+e.what+(e.file?" ("+e.file+")":""))});
+  return L.join("\n")+"\n";
+}
+function jobNotesWrite(){
+  if(!jobActive())return Promise.resolve(false);
+  var dir=cur.dir;
+  return fsRetry(function(){return FOLD.h.getDirectoryHandle(dir)}).then(function(dh){return fsWriteFile(dh,"job-notes.md",new Blob([jobNotesText()],{type:"text/markdown"}))}).then(function(){return true},function(){return false});
+}
+/* save a file the usual way (a download) and, in a project folder, copy it into exports/ and refresh the notes. Returns a promise of true when the copy was made. */
+function jobSave(blob,name,what){
+  saveBlob(blob,name);
+  if(!jobActive())return Promise.resolve(false);
+  var dir=cur.dir;
+  return fsRetry(function(){return FOLD.h.getDirectoryHandle(dir)}).then(function(dh){return fsWriteFile(dh,"exports/"+name,blob)}).then(function(){jobLog(what||"Export",name);return jobNotesWrite()}).then(function(){return true},function(){setStatus("Saved the file, but couldn't copy it into the job folder.","warn");return false});
 }
 $("sceneUpd").addEventListener("change",function(){var f=this.files&&this.files[0];this.value="";if(f)updFromFile(f)});
 $("popB").addEventListener("change",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-pjmodel")!==null&&SEL&&isProj(SEL))pjSetModel(SEL,t.value)});

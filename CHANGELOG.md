@@ -20,7 +20,8 @@ Newest first. Stable = the main link. Each version is also a git tag (v018 etc.)
 - New: **Update this project from a scene file** (Shapes panel). Drop in the file Claude gave back and the project is changed to match, instead of opening a new one. Objects are matched by their saved id (or by name and kind if the file has none). You get a list first (changed, new, not in the file) and press Apply; pictures, videos and sounds are kept, and it can be undone. Splats and imported models are never removed. The scene file now also names each projector's and speaker's media file, so the app can say what is missing.
 - New: **kit list** (Shapes panel). Lists every projector (throw ratio, picture size, brightness, angle), speaker, camera and light as plain text to copy or save as .txt.
 - New: **projector models.** A scene file can carry a `kit` of projector models (name, lens range, lumens, native resolution). Pick one on the projector: brightness and picture shape follow it, the throw ratio is held inside its lens range, and the coverage note and kit list say whether the scene fits.
-- Not done yet: job folders.
+- New: **job folder.** A Pre-viz project kept in your project folder (a Dropbox folder works) is its own job folder. Scene files, walk-arounds, .glb files, kit lists and walkthrough videos are still downloaded, and a copy also goes into its `exports` folder. `job-notes.md` in the same folder holds the kit list, the media, and a log of exports and updates from file, and is refreshed each time. "Copy job notes" works without a folder.
+- Not done yet: nothing planned in pre-viz except the final checks.
 
 ## Version 060
 - New: **Alt + drag duplicates**. In the viewport, hold Alt and drag a Move, Rotate or Scale handle: a copy is left where the object was and you carry on dragging the new one. In the Objects list, hold Alt and drag a row: the copy lands where you drop it. Undo removes the copy.
