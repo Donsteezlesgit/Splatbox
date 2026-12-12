@@ -1,7 +1,7 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
-## Version 061 (not released yet)
+## Version 061
 - New: **launcher**. Splatbox opens on two choices, Splats Editor (everything as before) and Pre-viz Editor. "Switch editor" on the home screen goes back to it. The choice is remembered for the tab.
 - New: **Pre-viz Editor, first step**. Pre-viz projects have their own home list. Add > Shapes adds a box, plane, cylinder, sphere or a hollow room, sized in metres (Shape size panel: width, height, depth, colour). Shapes save with the project, duplicate and undo like other objects.
 - New: **scene file** (.previz.json): plain text of the shapes, lights and cameras (metres, Y up). Save it from Add > Shapes, hand it to Claude, then "Open scene file" on the Pre-viz home. It always opens as a new project. Splats and imported models are not stored in it.
