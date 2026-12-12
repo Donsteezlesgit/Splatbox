@@ -1153,6 +1153,7 @@ function pjMedia(o){
 function pjActive(){var a=[];OBJS.forEach(function(o){if(a.length<2&&isProj(o)&&o.vis&&pjGet(o,"lum")>0){var m=pjMedia(o);if(m)a.push({o:o,m:m})}});return a}
 function pjTick(t){
   pjCovTick(t||performance.now());
+  var au=$("pjAud");if(au&&SEL&&isProj(SEL)&&PJM[SEL.id]&&PJM[SEL.id].ready&&/Checking/.test(au.textContent))openTool("lightobj",true);
   for(var id in PJM){var m=PJM[id];if(!findObj(id)){pjFree(m);delete PJM[id];continue}if(m.ready&&m.kind==="video"&&!m.el.paused)dirty=true}
 }
 function pjSetFile(o,f){
@@ -1177,23 +1178,36 @@ function spSetFile(o,f){
   persistObjs();dirty=true;openTool("lightobj",true);setStatus("Sound set on "+o.name+". Press Play sound to hear it.","ok");
 }
 function spClearFile(o){delete o.blob;delete o.fmt;if(o.sp)delete o.sp.file;persistObjs();openTool("lightobj",true)}
+function spDest(){if(!SPA.dest)SPA.dest=SPA.ctx.createMediaStreamDestination();return SPA.dest}
+function spWire(c,src,n){
+  var g=c.createGain(),pn=c.createPanner(),an=c.createAnalyser();pn.panningModel="HRTF";pn.distanceModel="inverse";pn.rolloffFactor=1;pn.maxDistance=10000;an.fftSize=2048;
+  src.connect(g);g.connect(pn);pn.connect(an);an.connect(c.destination);an.connect(spDest());n.g=g;n.pn=pn;n.an=an;n.src=src;
+}
+function spDrop(id){
+  var n=SPA.nodes[id];if(!n)return;
+  try{if(n.vid)n.src.disconnect(n.g);else{n.el.pause();URL.revokeObjectURL(n.url)}n.g.disconnect();n.pn.disconnect();n.an.disconnect()}catch(_){}
+  delete SPA.nodes[id];
+}
+/* a speaker with sp.src plays the sound of that projector's video, through the same video element, so every such speaker stays in step with the picture */
+function spVideo(o){var P=o.sp&&o.sp.src?findObj(o.sp.src):null;if(!P||!isProj(P))return null;var m=pjMedia(P);return m&&m.kind==="video"?m:null}
 function spNode(o){
-  var n=SPA.nodes[o.id];
-  if(n&&n.blob!==o.blob){try{n.el.pause();URL.revokeObjectURL(n.url)}catch(_){}delete SPA.nodes[o.id];n=null}
-  if(!n&&o.blob&&SPA.ctx){
-    var el=new Audio(),url=URL.createObjectURL(o.blob),c=SPA.ctx;el.loop=true;el.preload="auto";el.src=url;
-    var src=c.createMediaElementSource(el),g=c.createGain(),pn=c.createPanner(),an=c.createAnalyser();
-    pn.panningModel="HRTF";pn.distanceModel="inverse";pn.rolloffFactor=1;pn.maxDistance=10000;an.fftSize=2048;
-    src.connect(g);g.connect(pn);pn.connect(an);an.connect(c.destination);n=SPA.nodes[o.id]={blob:o.blob,el:el,url:url,g:g,pn:pn,an:an};
+  var n=SPA.nodes[o.id],c=SPA.ctx;
+  if(o.sp&&o.sp.src){
+    var vm=spVideo(o);
+    if(n&&(!vm||n.el!==vm.el)){spDrop(o.id);n=null}
+    if(!n&&vm&&c){if(!vm.msrc){vm.el.muted=false;vm.msrc=c.createMediaElementSource(vm.el)}n=SPA.nodes[o.id]={vid:true,el:vm.el,blob:null};spWire(c,vm.msrc,n)}
+    return n;
   }
+  if(n&&(n.vid||n.blob!==o.blob)){spDrop(o.id);n=null}
+  if(!n&&o.blob&&c){var el=new Audio(),url=URL.createObjectURL(o.blob);el.loop=true;el.preload="auto";el.src=url;n=SPA.nodes[o.id]={blob:o.blob,el:el,url:url};spWire(c,c.createMediaElementSource(el),n)}
   return n;
 }
 function spStart(){
   if(!SPA.ctx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC){setStatus("This browser can't play sound here.","err");return}SPA.ctx=new AC()}
   SPA.on=true;SPA.ctx.resume();dirty=true;
-  OBJS.forEach(function(o){if(isSpk(o)&&o.vis&&o.blob){var n=spNode(o);if(n)n.el.play().catch(function(){})}});
+  OBJS.forEach(function(o){if(isSpk(o)&&o.vis){var n=spNode(o);if(n&&!n.vid)n.el.play().catch(function(){})}});
 }
-function spStop(){SPA.on=false;for(var id in SPA.nodes)try{SPA.nodes[id].el.pause()}catch(_){}if(SPA.ctx)try{SPA.ctx.suspend()}catch(_){}}
+function spStop(){SPA.on=false;for(var id in SPA.nodes){var n=SPA.nodes[id];if(!n.vid)try{n.el.pause()}catch(_){}}if(SPA.ctx)try{SPA.ctx.suspend()}catch(_){}}
 function spSync(V,eye){
   if(!SPA.on||!SPA.ctx)return;
   var c=SPA.ctx,L=c.listener,fw=[-V[2],-V[6],-V[10]],up=[V[1],V[5],V[9]];
@@ -1204,10 +1218,11 @@ function spSync(V,eye){
     if(!isSpk(o))return;live[o.id]=1;var n=spNode(o);if(!n)return;
     var W=worldOf(o),on=o.vis;n.pn.refDistance=spGet(o,"ref");n.g.gain.value=on?spGet(o,"vol"):0;
     if(n.pn.positionX){n.pn.positionX.value=W[0];n.pn.positionY.value=W[1];n.pn.positionZ.value=W[2]}else n.pn.setPosition(W[0],W[1],W[2]);
-    if(on&&n.el.paused)n.el.play().catch(function(){});if(!on&&!n.el.paused)n.el.pause();
+    if(!n.vid){if(on&&n.el.paused)n.el.play().catch(function(){});if(!on&&!n.el.paused)n.el.pause()}
   });
-  for(var id in SPA.nodes)if(!live[id]){try{SPA.nodes[id].el.pause();URL.revokeObjectURL(SPA.nodes[id].url)}catch(_){}delete SPA.nodes[id]}
+  for(var id in SPA.nodes)if(!live[id])spDrop(id);
 }
+function pjHasAudio(m){try{var st=m.el.captureStream?m.el.captureStream():null;return st?st.getAudioTracks().length>0:null}catch(_){return null}}
 function spLevel(o){ /* test hook: loudness (RMS) at the listener */
   var n=SPA.nodes[o.id];if(!n)return 0;var b=new Float32Array(n.an.fftSize);n.an.getFloatTimeDomainData(b);var s=0,i;for(i=0;i<b.length;i++)s+=b[i]*b[i];return Math.sqrt(s/b.length);
 }
@@ -1215,16 +1230,16 @@ function spkPanel(o){
   var h='<p class="lbl">Selected</p><input class="txt" type="text" data-o="name" maxlength="40" aria-label="Speaker name">'+
    '<p class="lbl">Position'+kdO(o,"pos")+'</p><div class="xyz">'+numIn("p0","0.05")+numIn("p1","0.05")+numIn("p2","0.05")+'</div>'+
    osl("sp_vol","Volume",0,1,0.01)+osl("sp_ref","Full volume within (m)",0.3,20,0.1)+
-   '<p class="lbl">Sound</p>'+(o.blob?'<p class="note">'+esc(spGet(o,"file")||"sound")+' ('+(o.blob.size/1048576).toFixed(1)+' MB). It loops, is kept in the project, and is embedded in the walk-around.</p><button class="btn small" type="button" data-act="spPick">Choose another</button><button class="btn small" type="button" data-act="spClear">Remove sound</button>':'<p class="note">Pick a sound file (mp3, wav, ogg). It plays from here and gets louder as the view gets closer.</p><button class="btn" type="button" data-act="spPick">Choose sound</button>')+
+   '<p class="lbl">Sound</p>'+(o.sp&&o.sp.src?(function(){var P=findObj(o.sp.src);return '<p class="note">'+(P?'Plays the sound of the video on '+esc(P.name)+', in step with the picture.':'The projector this played the sound of was removed.')+'</p>'})():o.blob?'<p class="note">'+esc(spGet(o,"file")||"sound")+' ('+(o.blob.size/1048576).toFixed(1)+' MB). It loops, is kept in the project, and is embedded in the walk-around.</p><button class="btn small" type="button" data-act="spPick">Choose another</button><button class="btn small" type="button" data-act="spClear">Remove sound</button>':'<p class="note">Pick a sound file (mp3, wav, ogg). It plays from here and gets louder as the view gets closer.</p><button class="btn" type="button" data-act="spPick">Choose sound</button>')+
    '<button class="btn" type="button" data-act="spPlay">'+(SPA.on?'Stop sound':'Play sound')+'</button>'+
    '<p class="note">The rings in the view show where it is at full volume and half volume. A speaker does not light the scene.</p><button class="btn small" type="button" data-act="oDel">Delete this speaker</button>';
   return h;
 }
-function addSpk(){
-  var n=OBJS.filter(isSpk).length+1,o=mkObj("point","Speaker "+n);
-  o.pos=[0,1.5,0];o.inten=0;o.color="#ffffff";o.sp=Object.assign({},SPD);
+function addSpk(src){
+  var n=OBJS.filter(isSpk).length+1,o=mkObj("point","Speaker "+n),P=src?findObj(src):null;
+  o.pos=P?[P.pos[0]+1.2,P.pos[1],P.pos[2]]:[0,1.5,0];o.inten=0;o.color="#ffffff";o.sp=Object.assign({},SPD);if(P)o.sp.src=P.id;
   OBJS.push(o);SEL=o;persistObjs();showObjPage(true);dirty=true;
-  setStatus("Added "+o.name+". Pick a sound for it. A speaker does not light the scene.","ok");return o;
+  setStatus(P?"Added "+o.name+", playing the sound of the video on "+P.name+". A speaker does not light the scene.":"Added "+o.name+". Pick a sound for it. A speaker does not light the scene.","ok");return o;
 }
 /* V061 step 5: coverage. Rays through the picture find what it lands on: distance, size, angle, how much spills off the main surface, rough brightness. */
 function pjTris(){
@@ -2497,18 +2512,26 @@ function exportPNG(){
   if(tp&&!GL2){setStatus("Transparent needs WebGL 2, which this browser lacks.","bad");return}
   rFrame(w,h,tp).then(function(b){if(b){saveBlob(b,"splatbox-"+photoName+(tp?"-alpha":"")+".png");setStatus("Saved a "+w+"×"+h+" image"+(tp?" with a transparent background":"")+".","ok")}else setStatus("Couldn't make the image.","bad")},function(){setStatus("Couldn't make the image.","bad")});
 }
-var recorder=null,recChunks=[],recMime="";
+var recorder=null,recChunks=[],recMime="",recSnd=false;
 function startRecord(){
   if(!scene)return;
   if(!window.MediaRecorder||!cv.captureStream){setStatus("This browser can't record video from the viewer.","bad");return}
   closeTool();
-  var types=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  var hasSnd=OBJS.some(function(o){return isSpk(o)&&o.vis&&(o.blob||(o.sp&&o.sp.src))}),types=hasSnd?["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]:["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  recSnd=false;
+  if(hasSnd){
+    /* sound is recorded live: start every sound and video from the top so the take lines up with the camera move */
+    if(!SPA.on){spStart();recSnd=true}
+    spDest();OBJS.forEach(function(o){if(isSpk(o)&&o.vis){var n=spNode(o);if(n&&!n.vid)try{n.el.currentTime=0}catch(_){}}if(isProj(o)){var m=PJM[o.id];if(m&&m.ready&&m.kind==="video")try{m.el.currentTime=0}catch(_){}}});
+  }
   recMime="";types.some(function(t){if(MediaRecorder.isTypeSupported(t)){recMime=t;return true}});
   try{
-    recorder=new MediaRecorder(cv.captureStream(30),recMime?{mimeType:recMime,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
-  }catch(e){setStatus("Video recording isn't available here.","bad");return}
+    var rst=cv.captureStream(30);if(hasSnd&&SPA.dest)SPA.dest.stream.getAudioTracks().forEach(function(t){rst.addTrack(t)});
+    recorder=new MediaRecorder(rst,recMime?{mimeType:recMime,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
+  }catch(e){if(recSnd){recSnd=false;spStop()}setStatus("Video recording isn't available here.","bad");return}
   recChunks=[];recorder.ondataavailable=function(e){if(e.data&&e.data.size)recChunks.push(e.data)};
   recorder.onstop=function(){
+    if(recSnd){recSnd=false;spStop()}
     var type=(recorder.mimeType||recMime||"video/webm").split(";")[0],ext=type.indexOf("mp4")>=0?"mp4":"webm";
     var blob=new Blob(recChunks,{type:type});
     if(!blob.size){setStatus("The recording came out empty.","bad");return}
@@ -2548,7 +2571,7 @@ var rail=$("rail");
 /* V040: five groups. Each opens one panel with fold-open sections. */
 var GROUPS=[["add","Add",["add","addshape","addlight","addcam"],ICON.add],["look","Look",["colour","looks","lens","fx"],ICON.colour],["scene","Scene",["lighting","display","freeview","helpers"],ICON.display],["file","File",["file","capture","hist"],ICON.file]];
 /* V050: clicking an object opens one page for its kind. These pages have no rail button. */
-var OGROUPS=[["o-splat","Splat",["objects","ofx","crop","select","orient"]],["o-mesh","Model",["objects","primobj"]],["o-light","Light",["lightobj"]],["o-camera","Camera",["camobj","dof"]]];
+var OGROUPS=[["o-splat","Splat",["objects","ofx","crop","select","orient"]],["o-mesh","Model",["objects","primobj"]],["o-light","Light",["lightobj"]],["o-proj","Projector",["lightobj"]],["o-spk","Speaker",["lightobj"]],["o-camera","Camera",["camobj","dof"]]];
 var curGroup=null,LASTSEC={};
 /* V048: remember the open menu, which section is open in each menu, and whether the timeline is open, between visits (the panel and timeline sizes were already remembered). Phones only remember the section, so the sheet doesn't cover the view on launch. */
 /* V048: reading and motion options, kept on this device (not in the project) */
@@ -2616,7 +2639,7 @@ function projPanel(o){
    osl("pj_throw","Throw ratio (distance / image width)",0.3,4,0.01)+osl("pj_shy","Lens shift up / down",-1,1,0.01)+osl("pj_shx","Lens shift left / right",-1,1,0.01)+osl("pj_roll","Roll (turn the picture)",-180,180,1)+osl("pj_lum","Brightness (lumens)",500,20000,100)+osl("pj_len","Beam drawn to (m)",1,30,0.5)+
    '<p class="lbl">Picture shape</p><div class="seg" role="group" aria-label="Picture shape">'+[["16:9",16/9],["16:10",1.6],["4:3",4/3],["1:1",1]].map(function(q){return '<button type="button" data-act="pjAsp" data-v="'+q[1]+'" aria-pressed="'+(Math.abs(pjGet(o,"asp")-q[1])<0.004)+'">'+q[0]+'</button>'}).join("")+'</div>'+
    '<div id="pjCov" class="note" style="line-height:1.55;margin:10px 0"></div>'+
-   '<p class="lbl">Picture</p>'+(o.blob?'<p class="note">'+esc(pjGet(o,"file")||"picture")+' ('+(o.blob.size/1048576).toFixed(1)+' MB, '+pjKind(o.blob,o.fmt)+'). It is kept in the project. A video is shrunk only when you export the walk-around.</p><button class="btn small" type="button" data-act="pjPick">Choose another</button><button class="btn small" type="button" data-act="pjClear">Remove picture</button>':'<p class="note">Pick an image or a video. It is thrown onto shapes inside the beam and stops behind anything in the way.</p><button class="btn" type="button" data-act="pjPick">Choose picture or video</button>')+
+   '<p class="lbl">Picture</p>'+(o.blob?'<p class="note">'+esc(pjGet(o,"file")||"picture")+' ('+(o.blob.size/1048576).toFixed(1)+' MB, '+pjKind(o.blob,o.fmt)+'). It is kept in the project. A video is shrunk only when you export the walk-around.</p><button class="btn small" type="button" data-act="pjPick">Choose another</button><button class="btn small" type="button" data-act="pjClear">Remove picture</button>'+(pjKind(o.blob,o.fmt)==="video"?(function(){var m=PJM[o.id],ha=m&&m.ready?pjHasAudio(m):null,ns=OBJS.filter(function(q){return isSpk(q)&&q.sp&&q.sp.src===o.id}).length;return '<p class="note" id="pjAud">'+(ha===false?'This video has no sound track.':ha?'This video has sound.':'Checking the video for sound\u2026')+(ns?' '+ns+' speaker'+(ns>1?'s':'')+' play it.':'')+'</p><button class="btn small" type="button" data-act="pjSpk"'+(ha===false?' disabled':'')+'>Add speaker for this video\'s sound</button>'})():''):'<p class="note">Pick an image or a video. It is thrown onto shapes inside the beam and stops behind anything in the way.</p><button class="btn" type="button" data-act="pjPick">Choose picture or video</button>')+
    '<p class="note">The outline in the view is the picture this projector throws. The small arrow marks the top of the picture. A projector does not light the scene except with its picture.</p><button class="btn small" type="button" data-act="oDel">Delete this projector</button>';
   return h;
 }
@@ -2738,11 +2761,11 @@ var PANES={
     '<p class="note">Looks are hand-built approximations of film stocks and camera styles, not manufacturer LUTs. For an exact match, import your own .cube file. Render only, never exported.</p>'},
   colour:function(){return sl("exp","Exposure",-100,100,1)+sl("con","Contrast",-100,100,1)+sl("sat","Saturation",-100,100,1)+sl("hue","Hue",-180,180,1)+sl("warm","Warmth",-100,100,1)+
     '<button class="btn small" type="button" data-act="resetColour">Reset colour</button><p class="note">The grade shows in Render. It only goes into the .ply if you tick "Bake my Colour grade" in File.</p>'},
-  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><p class="note">The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
+  addshape:function(){return '<p class="lbl">Shapes (sizes in metres)</p><div class="row2">'+PRIM_TYPES.map(function(t){return '<button class="btn small" type="button" data-act="pAdd" data-v="'+t[0]+'">Add '+t[1].toLowerCase()+'</button>'}).join("")+'</div><p class="note">A room is hollow: you see inside it and it hides nothing from outside. Set a shape\'s size under Size and stretch after adding it.</p><p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change, then use Open scene file on the home screen. It always opens as a new project, so nothing gets overwritten. Splats and imported models are not stored in it.</p>'},
   primobj:function(){var o=SEL&&SEL.kind==="mesh"?SEL:null;if(!o)return '<p class="note">Pick a shape or a 3D model to set its size and stretch.</p>';
     var h=o.prim?'<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>':'';
     return h+'<p class="lbl">Stretch (x, y, z, on top of Scale)</p><div class="xyz">'+numIn("nx","0.05")+numIn("ny","0.05")+numIn("nz","0.05")+'</div><button class="btn small" type="button" data-act="nReset">Reset stretch</button><p class="note">Stretch each direction on its own. 1 means none. The model keeps its own up and sideways; turn it first if you want a different direction stretched.</p>'},
-  addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div><div class="row2"><button class="btn small" type="button" data-act="oAddProj">Add projector</button><button class="btn small" type="button" data-act="oAddSpk">Add speaker</button></div>'+(OBJS.some(function(q){return isLight(q)&&!q.pj&&!q.sp})?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
+  addlight:function(){return '<div class="row2"><button class="btn small" type="button" data-act="oAddSun">Add sun</button><button class="btn small" type="button" data-act="oAddPoint">Add point light</button><button class="btn small" type="button" data-act="oAddSpot">Add spot light</button></div><p class="lbl">Projectors and sound</p><div class="row2"><button class="btn small" type="button" data-act="oAddProj">Add projector</button><button class="btn small" type="button" data-act="oAddSpk">Add speaker</button></div>'+(OBJS.some(function(q){return isLight(q)&&!q.pj&&!q.sp})?'':'<p class="note">No lights yet. Add a sun or a point light.</p>')+'<p class="note">Click a light in the Objects window to change it. Up to 8 lights are used. Lights are Render only and are not exported.</p>'},
   lighting:function(){return sl("lit","Light the splats",0,1,0.05)+sl("amb","Ambient light",0,1,0.05)+'<p class="note">Splats have their lighting baked in. "Light the splats" estimates surface direction from each splat, so sun and point lights add a rough relight. At 0 your scan looks exactly as captured. 3D models are always lit. Add lights from the Add page.</p>'},
   lightobj:function(){
     var o=SEL&&isLight(SEL)?SEL:null,h="";
@@ -3064,6 +3087,8 @@ $("popB").addEventListener("click",function(e){
   else if(a==="oAddSpot")addLight("spot");
   else if(a==="oAddProj")addProj();
   else if(a==="oAddSpk")addSpk();
+  else if(a==="pjSpk"&&SEL&&isProj(SEL))addSpk(SEL.id);
+  else if(a==="pRec"){if(!THRU&&curCam())enterThru(curCam());startRecord()}
   else if(a==="spPick"&&SEL&&isSpk(SEL))$("objSnd").click();
   else if(a==="spClear"&&SEL&&isSpk(SEL))spClearFile(SEL);
   else if(a==="spPlay"){if(SPA.on)spStop();else spStart();openTool("lightobj",true)}
@@ -3268,7 +3293,7 @@ function secKeys(id){var h="",ks=[],m,re=/data-k="(\w+)"/g;try{h=PANES[id]()}cat
 function secChanged(id){return secKeys(id).some(function(k){return S[k]!==DEF[k]})}
 function isRail(id){var i;for(i=0;i<GROUPS.length;i++)if(GROUPS[i][0]===id)return true;return false}
 function isObjPage(){return !!curGroup&&curGroup.indexOf("o-")===0}
-function objGroupFor(o){return !o?null:o.kind==="splat"?"o-splat":o.kind==="mesh"?"o-mesh":isLight(o)?"o-light":isCam(o)?"o-camera":null}
+function objGroupFor(o){return !o?null:o.kind==="splat"?"o-splat":o.kind==="mesh"?"o-mesh":o.pj?"o-proj":o.sp?"o-spk":isLight(o)?"o-light":isCam(o)?"o-camera":null}
 function pageGroups(){var cg=objGroupFor(SEL),g=cg?OGROUPS.filter(function(x){return x[0]===cg})[0]:null;return g?GROUPS.concat([g]):GROUPS}
 /* V050: a page is either one of the four rail pages (whole scene) or the page for the picked object. Opening or closing a page never changes what is selected. */
 function openTool(id,keep){
@@ -3802,7 +3827,7 @@ function tlProp(id){
   if(f==="fov"&&o.kind==="camera")return {id:id,obj:o,label:nm+" lens",group:nm,dim:1,get:function(){return [o.fov||50]},set:function(v){o.fov=clamp(v[0],4,170)}};
   if(f==="fdist"&&o.kind==="camera")return {id:id,obj:o,label:nm+" focus distance",group:nm,dim:1,get:function(){return [o.fdist||1.95]},set:function(v){o.fdist=Math.max(0.05,v[0])}};
   if(f==="dof"&&o.kind==="camera"&&DOFK.indexOf(a[3])>=0){var dk=a[3];return {id:id,obj:o,label:nm+" "+DOFLAB[dk],group:nm,dim:1,get:function(){return [camDof(o,dk)]},set:function(v){o.dof=o.dof||{};o.dof[dk]=v[0]}}}
-  if(f==="inten"&&isLight(o))return {id:id,obj:o,label:nm+" intensity",group:nm,dim:1,get:function(){return [o.inten==null?1:o.inten]},set:function(v){o.inten=Math.max(0,v[0])}};
+  if(f==="inten"&&isLight(o)&&!o.pj&&!o.sp)return {id:id,obj:o,label:nm+" intensity",group:nm,dim:1,get:function(){return [o.inten==null?1:o.inten]},set:function(v){o.inten=Math.max(0,v[0])}};
   if(f==="st"&&o.kind==="splat"&&OLAB[a[3]]){var sk=a[3];return {id:id,obj:o,label:nm+" "+OLAB[sk],group:nm,dim:1,get:function(){return [+ovGet(o,sk)]},set:function(v){ovSet(o,sk,v[0]);if(OGRD[sk])regradeSoon()}}}
   if(f==="crop"&&o.crop)return {id:id,obj:o,label:nm+" crop box",group:nm,dim:6,get:function(){return TL_CROP.map(function(k){return o.crop[k]})},set:function(v){TL_CROP.forEach(function(k,i){o.crop[k]=clamp(v[i],0,1)})}};
   return null;
@@ -6199,7 +6224,7 @@ if(window.splatboxDesktop&&window.splatboxDesktop.i2s){
   document.addEventListener("mouseout",function(e){if(on&&!(e.relatedTarget&&on.contains(e.relatedTarget)))hide()});
   document.addEventListener("pointerdown",hide,true);document.addEventListener("scroll",hide,true);document.addEventListener("keydown",hide,true);
   /* the grey help text under settings becomes a hover tip on the thing above it */
-  var KEEP=/^(Pick |No |Nothing|Add a splat first|You are looking|Tap |Turned )/;
+  var KEEP=/^(Pick |Plays the sound|The projector this |No |Nothing|Add a splat first|You are looking|Tap |Turned )/;
   function notesToTips(){
     var pb=$("popB");if(!pb)return;
     Array.prototype.forEach.call(pb.querySelectorAll("p.note,p.keys"),function(p){
@@ -6437,7 +6462,7 @@ function sceneJSON(){
     var b={id:o.id,name:o.name,position:o.pos.map(r3),rotationDeg:eulerOf(o.R).map(function(x){return +(+x).toFixed(2)}),visible:!!o.vis};
     if(o.kind==="mesh"&&o.prim){b.type=o.prim.t;b.size=[r3(o.prim.w),r3(o.prim.h),r3(o.prim.d)];b.colour=o.prim.color;b.scale=r3(o.scl||1);if(o.nsc)b.scaleAxes=o.nsc.map(r3)}
     else if(isProj(o)){b.type="projector";b.projector={throwRatio:r3(pjGet(o,"throw")),aspect:r3(pjGet(o,"asp")),shiftX:r3(pjGet(o,"shx")),shiftY:r3(pjGet(o,"shy")),rollDeg:r3(pjGet(o,"roll")),lumens:Math.round(pjGet(o,"lum")),beamLength:r3(pjGet(o,"len"))}}
-    else if(isSpk(o)){b.type="speaker";b.speaker={volume:r3(spGet(o,"vol")),refDistance:r3(spGet(o,"ref"))}}
+    else if(isSpk(o)){b.type="speaker";b.speaker={volume:r3(spGet(o,"vol")),refDistance:r3(spGet(o,"ref"))};if(o.sp&&o.sp.src){var VP=findObj(o.sp.src);if(VP)b.speaker.videoOf=VP.name}}
     else if(isLight(o)){b.type="light";b.light=o.kind;b.colour=o.color||"#ffffff";b.intensity=o.inten;if(o.lx&&Object.keys(o.lx).length)b.options=Object.assign({},o.lx)}
     else if(isCam(o)){b.type="camera";b.fov=o.fov||50;b.focusDistance=r3(o.fdist||1.95)}
     else{b.type=o.kind==="splat"?"splat":"model";b.note="not stored in the scene file"}
@@ -6479,7 +6504,7 @@ function buildGLB(){
       nodes.push({name:"Projector: "+name,camera:cams.length-1,matrix:[PB.right[0],PB.right[1],PB.right[2],0,PB.up[0],PB.up[1],PB.up[2],0,-PB.aim[0],-PB.aim[1],-PB.aim[2],0,p[0],p[1],p[2],1],
         extras:{projector:{throwRatio:pjGet(o,"throw"),aspect:pa,shiftX:pjGet(o,"shx"),shiftY:pjGet(o,"shy"),rollDeg:pjGet(o,"roll"),lumens:pjGet(o,"lum")}}});
     }else if(isSpk(o)){
-      nodes.push({name:"Speaker: "+name,translation:p,extras:{speaker:{volume:spGet(o,"vol"),refDistance:spGet(o,"ref")}}});
+      nodes.push({name:"Speaker: "+name,translation:p,extras:{speaker:Object.assign({volume:spGet(o,"vol"),refDistance:spGet(o,"ref")},o.sp&&o.sp.src&&findObj(o.sp.src)?{videoOf:findObj(o.sp.src).name}:{})}});
     }else if(isLight(o)){
       var lc=hex2rgb(o.color||"#ffffff"),it=o.inten==null?1:o.inten,L={name:name,color:lc,type:o.kind==="sun"?"directional":o.kind==="spot"?"spot":"point",intensity:o.kind==="sun"?it*3:it*60};
       if(o.kind==="spot"){var co=clamp(lxGet(o,"cone"),2,170)*D;L.spot={outerConeAngle:Math.min(co/2,Math.PI/2),innerConeAngle:Math.min(co/2*(1-clamp(lxGet(o,"soft"),0.02,1)),Math.PI/2)}}
@@ -6527,15 +6552,17 @@ function pjShrinkVideo(b,say){
       if(!sw||!sh||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return keep();
       if(b.size<2500000&&sw<=PJMAXW)return keep();
       var k=Math.min(1,PJMAXW/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k/2)*2),h=Math.max(2,Math.round(sh*k/2)*2),cv=document.createElement("canvas");cv.width=w;cv.height=h;
-      var g=cv.getContext("2d"),mt=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
+      var g=cv.getContext("2d"),mt=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
       if(!mt)return keep();
-      var rec=new MediaRecorder(cv.captureStream(24),{mimeType:mt,videoBitsPerSecond:Math.round(Math.min(2500000,Math.max(400000,w*h*24*0.06)))}),chunks=[];
+      var st=cv.captureStream(24),ac=null;
+      try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){ac=new AC();var ms=ac.createMediaElementSource(v),dd=ac.createMediaStreamDestination();ms.connect(dd);dd.stream.getAudioTracks().forEach(function(t){st.addTrack(t)});ac.resume()}}catch(_){ac=null}
+      var rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:Math.round(Math.min(2500000,Math.max(400000,w*h*24*0.06))),audioBitsPerSecond:96000}),chunks=[];
       rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
-      rec.onstop=function(){URL.revokeObjectURL(u);var o=new Blob(chunks,{type:"video/webm"});res(o.size&&o.size<b.size?o:b)};
+      rec.onstop=function(){URL.revokeObjectURL(u);if(ac)try{ac.close()}catch(_){}var o=new Blob(chunks,{type:"video/webm"});res(o.size&&o.size<b.size?o:b)};
       var stop=function(){if(done)return;done=true;try{rec.stop()}catch(_){keep()}};
       v.onended=stop;
       var pump=function(){if(done)return;g.drawImage(v,0,0,w,h);if(v.duration>0&&isFinite(v.duration))say(Math.min(99,Math.round(100*v.currentTime/v.duration)));requestAnimationFrame(pump)};
-      rec.start(500);var pp=v.play();if(pp&&pp.catch)pp.catch(function(){stop()});pump();
+      rec.start(500);v.muted=false;var pp=v.play();if(pp&&pp.catch)pp.catch(function(){v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){stop()})});pump();
     };
     v.src=u;
   });
@@ -6585,12 +6612,14 @@ function sceneRecs(j){
     }else if(b.type==="speaker"){
       var sk=b.speaker&&typeof b.speaker==="object"?b.speaker:{};base.kind="point";base.inten=0;base.color="#ffffff";base.sp={};
       [["vol","volume"],["ref","refDistance"]].forEach(function(q){if(sk[q[1]]!==null&&sk[q[1]]!==undefined&&isFinite(+sk[q[1]]))base.sp[q[0]]=clamp(+sk[q[1]],SPR[q[0]][0],SPR[q[0]][1])});
+      if(typeof sk.videoOf==="string")base._vo=sk.videoOf.slice(0,40);
       recs.push(base);
     }else if(b.type==="light"&&(b.light==="sun"||b.light==="point"||b.light==="spot")){
       base.kind=b.light;base.color=/^#[0-9a-f]{6}$/i.test(b.colour||"")?b.colour:"#ffffff";base.inten=isFinite(+b.intensity)?+b.intensity:1;if(b.options&&typeof b.options==="object")base.lx=Object.assign({},b.options);recs.push(base);
     }else if(b.type==="camera"){base.kind="camera";base.fov=clamp(+b.fov||50,4,170);if(isFinite(+b.focusDistance)&&+b.focusDistance>0.05)base.fdist=+b.focusDistance;recs.push(base)}
     else skipped++;
   });
+  recs.forEach(function(r){if(r._vo){var pr2=recs.filter(function(x){return x.pj&&x.name===r._vo})[0];if(pr2)r.sp.src=pr2.id;delete r._vo}});
   var env=j.environment||{},ctl=[];
   (Array.isArray(j.controls)?j.controls:[]).slice(0,40).forEach(function(c){
     if(!c||typeof c!=="object"||["toggle","count","move","scale","colour"].indexOf(c.type)<0||!Array.isArray(c.targets))return;
