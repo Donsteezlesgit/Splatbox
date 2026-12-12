@@ -59,5 +59,7 @@ async def run(br,site,fx):
     await t.ev("setAppMode('splats');0"); await t.wait(300)
     ok("Splats mode: old rail and plain list",await t.ev("GROUPS.map(function(g){return g[1]}).join()")=="Add,Look,Scene,File" and await t.ev("document.querySelectorAll('#outlB .ogh').length")==0 and await t.ev("$('outlQ').hidden"))
     await t.ev("setAppMode('previz');0")
+    sw=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","app","sw.js")).read()
+    ok("service worker asks the network first for the walk-around files",("lib\\/previz" in sw) and "no-cache" in sw)
     ok("no page errors",not t.errs,t.errs[:3])
     return t.finish()

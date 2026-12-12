@@ -1,6 +1,9 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 065
+- Fixed: **the walk-around could be exported with an old layout after an update.** The files that make the walk-around (viewer.js and the 3D library) were kept in a cache that never refreshed, so a device that had opened Pre-viz once kept exporting with the old viewer, missing newer features such as the grouped sliders and number boxes. They are now fetched from the network first and the cache is only used when you are offline. Open the app twice after updating to pick this up.
+
 ## Version 064
 - Changed: the **Pre-viz editor menus** are reorganised in the order you work. Rail: **Build** (Shapes, Lights, Camera), **Projectors** (Add projector and speaker, Kit list, Measure and cables), **Notes** (Notes and labels, Job folder), **Sliders**, **View** (Free view, Labels, Grids and axes), **Export** (Save and export, File, Capture, History).
 - Changed: the Shapes panel now only holds shapes. Scene file, exports and Update from file moved to Export > Save and export. Job folder moved to Notes. Kit list moved to Projectors. Add projector and Add speaker moved from Lights to Projectors. The Labels on/off button moved to View.

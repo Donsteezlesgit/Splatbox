@@ -1,5 +1,5 @@
 /* Splatbox service worker. App shell is versioned; the AI runtime and model live in their own cache so updates don't re-download 40 MB. */
-const VERSION='Version 064';
+const VERSION='Version 065';
 const BETA=/\/beta\//.test(self.registration.scope);
 const CACHE=(BETA?'splatbox-beta-':'splatbox-')+VERSION;
 const AI='splatbox-ai';
@@ -12,6 +12,9 @@ self.addEventListener('fetch',e=>{
   if(u.origin!==location.origin)return;
   if(!BETA&&u.pathname.includes('/beta/'))return;
   const heavy=/\/(lib|model)\//.test(u.pathname);
+  if(/\/lib\/previz\//.test(u.pathname)){ /* V065: the walk-around files change with the app, so ask the network first and keep the cache only as a fallback */
+    e.respondWith(caches.open(AI).then(async c=>{try{const r=await fetch(e.request,{cache:'no-cache'});if(r.ok)c.put(e.request,r.clone());return r}catch(_){const hit=await c.match(e.request);if(hit)return hit;throw _}}));return;
+  }
   e.respondWith(caches.open(heavy?AI:CACHE).then(async c=>{
     const hit=await c.match(e.request);
     if(hit)return hit;
