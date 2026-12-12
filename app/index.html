@@ -6757,7 +6757,7 @@ function sceneRecs(j){
   var env=j.environment||{},ctl=[];
   (Array.isArray(j.controls)?j.controls:[]).slice(0,40).forEach(function(c){
     if(!c||typeof c!=="object"||["toggle","count","move","scale","colour","projector"].indexOf(c.type)<0||!Array.isArray(c.targets))return;
-    var k={type:c.type,label:String(c.label||c.type).slice(0,40),targets:c.targets.slice(0,60).map(function(x){return String(x).slice(0,60)})};
+    var k={type:c.type,label:String(c.label||c.type).slice(0,60),targets:c.targets.slice(0,60).map(function(x){return String(x).slice(0,60)})};
     if(c.axis==="x"||c.axis==="y"||c.axis==="z")k.axis=c.axis;
     if(c.type==="projector"){if(["x","y","z","throw","shiftX","shiftY","lumens","on"].indexOf(c.prop)<0)return;k.prop=c.prop;if(c.aim===false)k.aim=false}
     ["min","max","step"].forEach(function(q){if(c[q]!==null&&c[q]!==undefined&&isFinite(+c[q]))k[q]=+c[q]});
@@ -7054,7 +7054,7 @@ function ctlBase(){
   cur.controls=cur.controls||[];var have={},add=0;cur.controls.forEach(function(c){have[ctlKey(c)]=1});
   function put(k){if(cur.controls.length>=40||have[ctlKey(k)])return;cur.controls.push(k);have[ctlKey(k)]=1;add++}
   OBJS.filter(isProj).forEach(function(o){var n=o.name.split(" - ")[0];
-    [["on","on or off"],["x","move across"],["y","move up"],["z","move along"],["throw","throw ratio"],["shiftX","lens shift across"],["shiftY","lens shift up or down"],["lumens","brightness"]].forEach(function(q){put({type:"projector",label:(n+": "+q[1]).slice(0,40),targets:[o.name],prop:q[0]})})});
+    [["on","on or off"],["x","move across"],["y","move up"],["z","move along"],["throw","throw ratio"],["shiftX","lens shift across"],["shiftY","lens shift up or down"],["lumens","brightness"]].forEach(function(q){put({type:"projector",label:(n+": "+q[1]).slice(0,60),targets:[o.name],prop:q[0]})})});
   var groups={},singles=[];
   OBJS.forEach(function(o){if(o.kind!=="mesh"||!o.prim||o.prim.t==="room")return;var b=o.name.replace(/[\s_-]*\d+$/,"");if(b&&b!==o.name){(groups[b]=groups[b]||[]).push(o)}else singles.push(o)});
   Object.keys(groups).forEach(function(b){if(groups[b].length>=3)put({type:"count",label:(b+"s").slice(0,40),targets:[b+"*"]})});
@@ -7066,7 +7066,7 @@ PANES.sliders=function(){
   h+='<button class="btn small" type="button" data-act="ctlBase">Add the base sliders</button><p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Fills in the standard set from what is in this scene: each projector, big objects, and how-many for repeated objects. Anything you already have is kept.</p>';
   h+=L.length?L.map(function(c,i){return '<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5"><b>'+esc(c.label)+'</b> ('+esc(CTLW[c.type]||c.type)+(c.axis?", "+c.axis:"")+(c.prop?", "+(CTLP[c.prop]||c.prop):"")+')<br>'+esc(c.targets.join(", "))+'<br><button class="btn small" type="button" data-act="ctlEdit" data-i="'+i+'">Edit</button><button class="btn small" type="button" data-act="ctlDel" data-i="'+i+'">Delete</button></p>'}).join(""):'<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">None yet. A slider lets whoever opens the walk-around change something, like how many balloons, or move a stage.</p>';
   h+='<p class="lbl">'+(d.i>=0?"Edit slider":"New slider")+'</p><select class="txt" data-ctl="type" aria-label="Slider type">'+Object.keys(CTLW).map(function(k){return '<option value="'+k+'"'+(d.type===k?' selected':'')+'>'+CTLW[k]+'</option>'}).join("")+'</select>'+
-    '<input class="txt" type="text" data-ctl="label" maxlength="40" placeholder="Name the viewer sees, e.g. Balloons" aria-label="Slider name" value="'+esc(d.label)+'">'+
+    '<input class="txt" type="text" data-ctl="label" maxlength="60" placeholder="Name the viewer sees, e.g. Balloons" aria-label="Slider name" value="'+esc(d.label)+'">'+
     '<input class="txt" type="text" data-ctl="targets" maxlength="300" placeholder="Objects, with a comma between. Balloon* means every name starting with Balloon" aria-label="Objects it changes" value="'+esc(d.targets)+'">'+
     '<button class="btn small" type="button" data-act="ctlUse">Use the selected object</button>'+
     '<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">'+(d.targets.trim()?ctlCount(d.targets,d.type)+(d.type==='projector'?' projector':' shape')+(ctlCount(d.targets,d.type)===1?'':'s')+' matched. '+(d.type==='projector'?'This type works on projectors only.':'Shape sliders work on shapes, not projectors or speakers.'):'Type the names, or pick an object and press the button.')+'</p>';
@@ -7129,7 +7129,7 @@ $("popB").addEventListener("click",function(e){
     var d=CTLD,ts=ctlTargets(d.targets);
     if(!d.label.trim()){setStatus("Give the slider a name.","warn");return}
     if(!ts.length||!ctlCount(d.targets,d.type)){setStatus(d.type==="projector"?"No projectors match those names yet.":"No shapes match those names yet.","warn");return}
-    var k={type:d.type,label:d.label.trim().slice(0,40),targets:ts.slice(0,60)};
+    var k={type:d.type,label:d.label.trim().slice(0,60),targets:ts.slice(0,60)};
     if(d.type==="move")k.axis=d.axis;
     if(d.type==="projector"){k.prop=d.prop;if(d.aim==="no")k.aim=false}
     ["min","max","step"].forEach(function(q){if((d.type==="move"||d.type==="scale"||d.type==="projector"||(d.type==="count"&&q==="min"))&&String(d[q]).trim()!==""&&isFinite(+d[q]))k[q]=+d[q]});
