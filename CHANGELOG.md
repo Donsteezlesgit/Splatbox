@@ -2,6 +2,15 @@
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
 ## Version 062
+- Changed: the **Pre-viz editor** no longer shows splat-only tools. Bring in (splats, photos), Look, Light the splats and the render modes are hidden there. Import 3D model (.glb, .obj) moved to the Shapes panel. The Splats editor is unchanged.
+- New: **projector test grid**. A projector with no picture throws a test grid (lines, border, corner colours, centre circles). Add a picture and it goes away. "Show test grid" / "Hide test grid" on the projector panel brings it back, even over a picture.
+- New: **turn a projector off** (and on again) from the projector panel. Off means no picture, no light, no coverage. Kept in the scene file (`off`, `testGrid`) and in the walk-around.
+- New: **auto-aim**. On a projector, pick a shape (or "All Balloon (n) - their middle") and the projector turns so the middle of its picture lands there. It stays where it is and keeps its lens shift and roll. No keystone correction.
+- New: **Walk-around sliders** editor (Add > Walk-around sliders): add, edit and delete the sliders that appear in the walk-around (show/hide, how many, move, scale, colour). Shows how many shapes each one matches. Use the selected object turns "Balloon 3" into "Balloon*".
+- New: **Notes and labels** (Add > Notes and labels). Project notes are kept in the project and the scene file and shown as a Notes button in the walk-around. Any object can have a label: floats over it in the editor (hide with the button, hidden when looking through a camera) and in the walk-around (Labels button).
+- New: **Measure and cables** (Add > Measure and cables): straight line, along-the-floor length and with slack between two objects, checked against the cable lengths you have.
+- New: a projector's coverage text lists **fixtures, lamps, trusses** (shapes named like that) sitting in its beam.
+- Scene file: new optional `label` on objects, `notes` at the top, `off` and `testGrid` on projectors. Update from file carries them.
 - Fixed: projector **coverage** for projectors with lens shift or offset. Picture size, distance, angle and lux are now measured from the four picture corners (not the lens axis), and the panel says how much wider the far edge is (keystone). A small object in the beam, like a balloon, no longer counts as the surface.
 
 ## Version 061

@@ -20,7 +20,7 @@ async def run(br,site,fx):
       addPrim('room');var r=OBJS[OBJS.length-1];r.prim.w=10;r.prim.h=4;r.prim.d=10;r.prim.color='#bbbbbb';rebuildPrim(r);r.pos=[0,2,0];
       var l=addLight('sun');l.inten=0;
       addCamera();var c=ACAM;c.pos=[0,1.6,2];c.R=rFromEuler(0,0,0);c.fov=60;c.fdist=3;
-      addProj();var p=SEL;p.pos=[0,1.6,3.5];p.pj.len=8.5;
+      addProj();var p=SEL;p.pos=[0,1.6,3.5];p.pj.len=8.5;p.pj.test=false;
       closeTool();enterThru(ACAM);0})()""")
     async def shot():
         await t.ev(f"rBegin({W},{H},false);draw(null);0")
@@ -132,6 +132,8 @@ async def run(br,site,fx):
     ok("the video lands on the wall",max(blk(pv,240,240))>25,blk(pv,240,240))
     await t.ev("SEL.blob&&pjClearFile(SEL);0"); await t.wait(300)
     ok("removing the picture clears it",await t.ev("!SEL.blob&&!SEL.pj.file"))
+    ok("and the test grid comes back by itself",await t.ev("pjMedia(SEL).grid===true"))
+    await t.ev("SEL.pj.test=false;0")
     pn=await shot()
     ok("and the wall goes dark again",max(blk(pn,240,240))<60,blk(pn,240,240))
     ok("no page errors",not t.errs,t.errs[:3])
