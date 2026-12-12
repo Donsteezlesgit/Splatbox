@@ -1,6 +1,9 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 062
+- Fixed: projector **coverage** for projectors with lens shift or offset. Picture size, distance, angle and lux are now measured from the four picture corners (not the lens axis), and the panel says how much wider the far edge is (keystone). A small object in the beam, like a balloon, no longer counts as the surface.
+
 ## Version 061
 - New: **launcher**. Splatbox opens on two choices, Splats Editor (everything as before) and Pre-viz Editor. "Switch editor" on the home screen goes back to it. The choice is remembered for the tab.
 - New: **Pre-viz Editor, first step**. Pre-viz projects have their own home list. Add > Shapes adds a box, plane, cylinder, sphere or a hollow room, sized in metres (Shape size panel: width, height, depth, colour). Shapes save with the project, duplicate and undo like other objects.

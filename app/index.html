@@ -1263,22 +1263,35 @@ function pjCast(T,O,D){
   return best;
 }
 function pjCover(o){
-  var T=pjTris(),W=worldOf(o),B=pjBasis(o),h=pjCast(T,W,B.aim);if(!h)return null;
-  var d=h.t,R=pjRect(o,d),cs=Math.abs(B.aim[0]*h.n[0]+B.aim[1]*h.n[1]+B.aim[2]*h.n[2]),ang=Math.acos(clamp(cs,0,1))*180/Math.PI;
+  /* the picture lands where the ray through its centre goes, which is not the lens axis when the projector has lens shift or an offset */
+  var T=pjTris(),W=worldOf(o),R1=pjRect(o,1),dc=[R1.c[0]-W[0],R1.c[1]-W[1],R1.c[2]-W[2]],dl=Math.hypot(dc[0],dc[1],dc[2])||1;dc=[dc[0]/dl,dc[1]/dl,dc[2]/dl];
+  var h=pjCast(T,W,dc);if(!h)return null;
+  var cs=Math.abs(dc[0]*h.n[0]+dc[1]*h.n[1]+dc[2]*h.n[2]),ang=Math.acos(clamp(cs,0,1))*180/Math.PI;
+  /* the four corners of the picture on the surface: size, area and how much wider the far edge is (keystone). The surface is the one most corners land on, so a balloon in the middle of the beam does not count as the surface. */
+  var ch=R1.k.map(function(k){var d=[k[0]-W[0],k[1]-W[1],k[2]-W[2]],l=Math.hypot(d[0],d[1],d[2])||1,r=pjCast(T,W,[d[0]/l,d[1]/l,d[2]/l]);return r?{p:[W[0]+d[0]/l*r.t,W[1]+d[1]/l*r.t,W[2]+d[2]/l*r.t],o:r.o,n:r.n}:null});
+  var cp=ch.map(function(q){return q?q.p:null}),surf=h.o,sn=h.n,cnt=0,hs=h.o.size||[1,1,1];
+  /* a small object in the middle of the beam (a balloon, a prop) is not the surface: then use the surface most corners land on */
+  if(Math.max(hs[0]||0,hs[1]||0,hs[2]||0)<1)ch.forEach(function(q){if(!q)return;var k=ch.filter(function(z){return z&&z.o===q.o}).length;if(k>cnt){cnt=k;surf=q.o;sn=q.n}});
+  var cs2=Math.abs(dc[0]*sn[0]+dc[1]*sn[1]+dc[2]*sn[2]);ang=Math.acos(clamp(cs2,0,1))*180/Math.PI;cs=cs2;
   var nx=24,ny=14,on=0,tot=0,i,j;
   for(j=0;j<ny;j++)for(i=0;i<nx;i++){
-    var u=(i+0.5)/nx-0.5,v=(j+0.5)/ny-0.5,pt=[R.c[0]+R.right[0]*u*R.w+R.up[0]*v*R.h,R.c[1]+R.right[1]*u*R.w+R.up[1]*v*R.h,R.c[2]+R.right[2]*u*R.w+R.up[2]*v*R.h];
-    var dv=[pt[0]-W[0],pt[1]-W[1],pt[2]-W[2]],l=Math.hypot(dv[0],dv[1],dv[2])||1,r=pjCast(T,W,[dv[0]/l,dv[1]/l,dv[2]/l]);tot++;if(r&&r.o===h.o)on++;
+    var u=(i+0.5)/nx-0.5,v=(j+0.5)/ny-0.5,pt=[R1.c[0]+R1.right[0]*u*R1.w+R1.up[0]*v*R1.h,R1.c[1]+R1.right[1]*u*R1.w+R1.up[1]*v*R1.h,R1.c[2]+R1.right[2]*u*R1.w+R1.up[2]*v*R1.h];
+    var dv=[pt[0]-W[0],pt[1]-W[1],pt[2]-W[2]],l=Math.hypot(dv[0],dv[1],dv[2])||1,r=pjCast(T,W,[dv[0]/l,dv[1]/l,dv[2]/l]);tot++;if(r&&r.o===surf)on++;
   }
-  var A=R.w*R.h/Math.max(0.05,cs);
-  return {dist:d,w:R.w,h:R.h,ang:ang,on:on/tot,obj:h.o.name,lux:pjGet(o,"lum")/Math.max(0.01,R.w*R.h)};
+  var dist3=function(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])},w=R1.w*h.t,hh=R1.h*h.t,area=w*hh/Math.max(0.05,cs),key=0;
+  if(cp.every(function(q){return !!q})){
+    var wb=dist3(cp[0],cp[1]),wt=dist3(cp[3],cp[2]),hl=dist3(cp[0],cp[3]),hr=dist3(cp[1],cp[2]),d1=[cp[2][0]-cp[0][0],cp[2][1]-cp[0][1],cp[2][2]-cp[0][2]],d2=[cp[3][0]-cp[1][0],cp[3][1]-cp[1][1],cp[3][2]-cp[1][2]];
+    w=(wb+wt)/2;hh=(hl+hr)/2;area=0.5*Math.hypot(d1[1]*d2[2]-d1[2]*d2[1],d1[2]*d2[0]-d1[0]*d2[2],d1[0]*d2[1]-d1[1]*d2[0]);
+    key=1-Math.min(wb,wt)/Math.max(wb,wt,1e-6);
+  }
+  return {dist:h.t,w:w,h:hh,ang:ang,on:on/tot,obj:surf.name,area:area,key:key,lux:pjGet(o,"lum")/Math.max(0.01,area)};
 }
 function pjLuxWord(x){return x<40?"too dim even in the dark":x<150?"dark room only":x<400?"fine in a dim room":x<1000?"copes with some room light":"copes with bright light"}
 function pjCovHtml(o){
   var c=pjCover(o);if(!c)return "<b>Coverage</b><br>The projector is not pointing at any shape. Aim it at a wall or a plane.";
   var mo=pjModelOf(o),m=mo&&mo.native?mo.native[0]:o.blob&&PJM[o.id]&&PJM[o.id].w?PJM[o.id].w:1920,px=c.w*1000/m,sp=Math.round((1-c.on)*100);
   return "<b>Coverage</b> (on "+esc(c.obj)+")<br>Throw distance "+c.dist.toFixed(2)+" m<br>Picture "+c.w.toFixed(2)+" x "+c.h.toFixed(2)+" m"+" ("+(px<10?px.toFixed(1):Math.round(px))+" mm per pixel at "+m+" px wide)<br>"+(mo&&(mo.throwMin||mo.throwMax)?(function(){var lo=mo.throwMin||mo.throwMax,hi=mo.throwMax||mo.throwMin,t=pjGet(o,"throw");return esc(mo.name)+" lens "+lo.toFixed(2)+" to "+hi.toFixed(2)+":1: "+(t>=lo-0.0005&&t<=hi+0.0005?"fits.":"does NOT fit this throw ratio.")+"<br>"})():"")+
-   (c.ang>20?"Hits the surface at "+Math.round(c.ang)+"°, so the picture will stretch unless you correct it<br>":"Hits the surface square-on ("+Math.round(c.ang)+"°)<br>")+
+   (c.ang>20?"Hits the surface at "+Math.round(c.ang)+"°, so the picture will stretch unless you correct it<br>"+(c.key>0.05?"Keystone: the far edge is "+Math.round(c.key*100)+"% wider than the near edge<br>":""):"Hits the surface square-on ("+Math.round(c.ang)+"°)<br>")+
    (sp>=3?sp+"% of the picture spills off this surface<br>":"The whole picture is on this surface<br>")+
    "About "+Math.round(c.lux)+" lux: "+pjLuxWord(c.lux)+". A rough guide from the lumens, not a measurement.";
 }
@@ -6661,7 +6674,7 @@ function kitClean(k){
     if(e.throwMin&&e.throwMax&&e.throwMin>e.throwMax){var t=e.throwMin;e.throwMin=e.throwMax;e.throwMax=t}
     if(isFinite(+m.lumens)&&+m.lumens>0)e.lumens=clamp(+m.lumens,100,100000);
     if(Array.isArray(m.native)&&m.native.length===2&&+m.native[0]>0&&+m.native[1]>0)e.native=[Math.round(+m.native[0]),Math.round(+m.native[1])];
-    if(typeof m.lensShift==="string")e.lensShift=m.lensShift.slice(0,80);
+    if(typeof m.lensShift==="string")e.lensShift=m.lensShift.slice(0,200);
     if(typeof m.note==="string")e.note=m.note.slice(0,160);
     out.push(e);
   });
