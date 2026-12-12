@@ -15,6 +15,8 @@ async def run(br,site,fx):
     pg.on("pageerror",lambda e:t.errs.append("PAGEERR "+str(e)))
     pg.on("console",lambda m: t.errs.append(m.text) if m.type=="error" else None)
     await pg.goto(site.url+"index.html"); await t.wait(900)
+    await pg.add_init_script("window.__SH="+"1")
+    await pg.goto(site.url+"index.html"); await t.wait(900)
     await pg.click("#launchPreviz"); await t.wait(500)
     await pg.click("#grid .card.new >> nth=0"); await t.wait(900)
     # a scene with every shape, three kinds of light, odd rotations and colours
@@ -24,9 +26,9 @@ async def run(br,site,fx):
       var p=addPrim('plane');p.prim.w=4;p.prim.h=2.2;p.prim.color='#e8e0d0';rebuildPrim(p);p.pos=[0.5,1.6,-4.4];
       var c=addPrim('cylinder');c.prim.color='#b5513d';rebuildPrim(c);c.pos=[2.2,0.6,0.5];
       var s=addPrim('sphere');s.prim.w=1.1;s.prim.d=1.1;s.prim.h=1.1;s.prim.color='#5fb58a';rebuildPrim(s);s.pos=[3.4,0.55,-1.5];s.R=rFromEuler(20,40,10);
-      var l1=addLight('sun');l1.R=rotFromTo([0,1,0],[0.3,0.9,0.4]);l1.inten=0.6;
+      var l1=addLight('sun');l1.R=rotFromTo([0,1,0],[0.3,0.9,0.4]);l1.inten=0.6;if(window.__SH)l1.lx={shadow:1};
       var l2=addLight('point');l2.pos=[-3,2.6,-1];l2.inten=2.5;l2.color='#ffd9a0';
-      var l3=addLight('spot');l3.pos=[1,3.2,3];l3.R=rotFromTo([0,1,0],[0.1,1,0.9]);l3.inten=4;l3.color='#a0c8ff';l3.lx={cone:55,soft:0.4,range:9};
+      var l3=addLight('spot');l3.pos=[1,3.2,3];l3.R=rotFromTo([0,1,0],[0.1,1,0.9]);l3.inten=4;l3.color='#a0c8ff';l3.lx={cone:55,soft:0.4,range:9,shadow:window.__SH?1:0};
       addCamera();var cm=ACAM;cm.pos=[-1,1.6,6.5];cm.R=rFromEuler(-6,8,0);cm.fov=62;cm.fdist=5;cm.name='Entrance';
       ACAM=cm;SEL=null;persistObjs();0})()""")
     await t.wait(400)
@@ -79,6 +81,33 @@ async def run(br,site,fx):
     ok("every shape has the same vertices as the editor",worst<1e-4,worst)
     await v.evaluate('0')
 
+        # ---- shadows: the switch, the picture without them, and that they really change the picture
+    ed_sh=ed
+    await t.ev("SEL=OBJS.filter(function(o){return o.kind==='sun'})[0];openTool('lightobj');0"); await t.wait(300)
+    ok("light panel has a Shadows switch",await t.ev("!!$('popB').querySelector('[data-act=lxShadow]')"))
+    await t.ev("OBJS.forEach(function(o){if(o.lx)o.lx.shadow=0});persistObjs();closeTool();enterThru(ACAM);0"); await t.wait(400)
+    await t.ev(f"rBegin({W},{H},false);draw(null);0")
+    ed0=await pg.evaluate("("+READ+f")(document.getElementById('gl'),{W},{H})")
+    await t.ev("rEnd();0")
+    _,_,bsh=stats(ed_sh,ed0)
+    ok("shadows visibly change the editor picture",bsh>0.15,f"{bsh:.3f}% of pixels")
+    async with pg.expect_download() as dl4:
+        await t.ev("exportWalkaround();0")
+    d4=await dl4.value; p4=os.path.join(tempfile.mkdtemp(prefix="pvz-"),"w.html"); await d4.save_as(p4)
+    v3=await ctx.new_page(); e3=[]; v3.on("pageerror",lambda e:e3.append(str(e)[:200])); v3.on("console",lambda m: e3.append(m.text[:300]) if m.type in ("error","warning") else None); await v3.set_viewport_size({"width":W,"height":H}); await v3.goto("file://"+p4+"?aa=0"); await v3.wait_for_timeout(1000)
+    await v3.evaluate(f"__pv.setCamera({json.dumps(cam['pos'])},{json.dumps(cam['R'])},{cam['fov']})"); await v3.wait_for_timeout(300)
+    vw0=await v3.evaluate("("+READ+f")(document.getElementById('c'),{W},{H})")
+    m0,x0,b0=stats(ed0,vw0)
+    if os.environ.get("PVDUMP"):
+        from PIL import Image
+        for nm,a in (("editor0",ed0),("export0",vw0)):
+            Image.frombytes("RGBA",(W,H),bytes(a)).convert("RGB").save("/tmp/pv_%s.png"%nm)
+    ok("shadows off: export still matches the editor",m0<1.5 and b0<0.6,f"mean {m0:.3f}, {b0:.3f}%")
+    ok("no-shadow walk-around has no errors",not e3,e3[:3])
+    await v3.close()
+    await t.ev("OBJS.forEach(function(o){if(o.kind==='sun')o.lx={shadow:1}});persistObjs();0")
+    sj=await t.ev("sceneJSON()")
+    ok("the shadow choice is saved in the scene file",any((o.get("options") or {}).get("shadow")==1 for o in sj["objects"] if o.get("light")=="sun"))
     # ---- GLB export, read back by an independent loader (trimesh)
     async with pg.expect_download() as dl3:
         await t.ev("exportGLB();0")

@@ -8,6 +8,7 @@ Newest first. Stable = the main link. Each version is also a git tag (v018 etc.)
 - New: **walk-around export** (Add > Shapes > Export walk-around). One .html page for a client: orbit, Walk mode (WASD), a button per camera, and optional sliders. It uses Three.js with the editor's own lighting maths, so it looks like the editor (a test compares both pictures; edge smoothing can differ slightly). Shapes, lights and cameras only: splats and imported models are not in it.
 - New: the scene file now also holds the background, ambient light and an optional `controls` list (show/hide, count, move, scale, colour) that becomes sliders in the walk-around. Controls are kept with the project.
 - New: **.glb export** (Add > Shapes > Export for C4D / Unreal). Shapes with their names, cameras and lights, in metres, Y up. Light strengths are approximate in other programs (they light differently).
+- New: **shadows** from sun and spot lights (light panel > Shadows, off by default). Shapes and models cast and receive them; splats do not, and the room does not cast, so the sun shines in through its ceiling. Two shadow lights at most. The walk-around draws the same shadows, and a test compares both pictures.
 - Not done yet: video on surfaces, a projector object, audio, walkthrough video, kit list.
 
 ## Version 060

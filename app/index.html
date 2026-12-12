@@ -1109,7 +1109,7 @@ var OBJS=[],SEL=null,GM="move",ZC=-1.95;
 function ident3(){return [1,0,0,0,1,0,0,0,1]}
 function newCrop(){return {on:false,inv:false,x0:0,x1:1,y0:0,y1:1,z0:0,z1:1}}
 var OBJ_KINDS=["splat","mesh","sun","point","spot","camera"];
-var LXD={range:0,fall:2,cone:35,soft:0.3,side:"surface",sstr:1,ssoft:0.5};
+var LXD={range:0,fall:2,cone:35,soft:0.3,side:"surface",sstr:1,ssoft:0.5,shadow:0};
 function lxGet(o,k){return o&&o.lx&&o.lx[k]!==undefined?o.lx[k]:LXD[k]}
 function lxTxt(k,v){return k==="cone"?Math.round(v)+"\u00b0":k==="range"?(v>0?(+v).toFixed(2):"none"):(+v).toFixed(2)}
 function lightAim(o){var l=Math.hypot(o.R[1],o.R[4],o.R[7])||1;return [-o.R[1]/l,-o.R[4]/l,-o.R[7]/l]}
@@ -1250,7 +1250,7 @@ function sortGS(g,VM){
 }
 /* lights: up to four, from the outliner (sun = direction, point = position) */
 function lightsData(force){
-  var lp=new Float32Array(32),lc=new Float32Array(24),la=new Float32Array(32),ld=new Float32Array(32),ls=new Float32Array(32),n=0;
+  var lp=new Float32Array(32),lc=new Float32Array(24),la=new Float32Array(32),ld=new Float32Array(32),ls=new Float32Array(32),n=0,sh=[];
   OBJS.forEach(function(o){
     if(n>=8||!o.vis||!isLight(o))return;
     var c=hex2rgb(o.color||"#ffffff"),it=o.inten==null?1:o.inten,D=Math.PI/180;
@@ -1260,11 +1260,12 @@ function lightsData(force){
     var co=clamp(lxGet(o,"cone"),2,170)*D,ci=co*(1-clamp(lxGet(o,"soft"),0.02,1));
     la.set([lxGet(o,"range"),lxGet(o,"fall"),Math.cos(co*0.5),Math.cos(ci*0.5)],n*4);
     if(o.kind==="spot"){var a=lightAim(o);ld.set([a[0],a[1],a[2],0],n*4)}
-    ls.set([lxGet(o,"side")==="gradient"?1:0,lxGet(o,"sstr"),lxGet(o,"ssoft"),0],n*4);
+    var slot=0;if(o.kind!=="point"&&lxGet(o,"shadow")&&sh.length<2){sh.push(o);slot=sh.length}
+    ls.set([lxGet(o,"side")==="gradient"?1:0,lxGet(o,"sstr"),lxGet(o,"ssoft"),slot],n*4);
     n++;
   });
   if(!n&&force){lp.set([0.42,0.78,0.46,0],0);lc.set([1,1,1],0);n=1}
-  return {lp:lp,lc:lc,la:la,ld:ld,ls:ls,n:n};
+  return {lp:lp,lc:lc,la:la,ld:ld,ls:ls,n:n,sh:sh};
 }
 function lightU(u,Lt,sfx,o){
   gl.uniform1i(u.uLN,Lt.n);gl.uniform4fv(u["uLP"+sfx],Lt.lp);gl.uniform3fv(u["uLC"+sfx],Lt.lc);gl.uniform4fv(u["uLA"+sfx],Lt.la);gl.uniform4fv(u["uLD"+sfx],Lt.ld);gl.uniform4fv(u["uLS"+sfx],Lt.ls);
@@ -1396,14 +1397,22 @@ function drawSplats(V,Pm,w,h,tyv,dist,bg,mainToo,eye){
 var MP=null;
 var MVS="#version 300 es\nlayout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;uniform mat4 uV;uniform mat4 uP;uniform mat4 uM;out vec3 vN;out vec3 vW;out vec4 vC;\n"+
 "void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=mat3(uM)*aN;vC=aC;gl_Position=uP*uV*w;}";
-var MFS="#version 300 es\nprecision highp float;precision highp int;in vec3 vN;in vec3 vW;in vec4 vC;uniform vec3 uCam;uniform vec3 uAmb;"+LGLSL+"out vec4 o;\n"+
+/* V061: shadows from sun and spot lights (Pre-viz). Two shadow maps at most; only meshes (shapes, models) cast and receive. */
+var SHGLSL="uniform mat4 uSM[2];uniform vec2 uSB[2];uniform highp sampler2DShadow uSh0;uniform highp sampler2DShadow uSh1;\n"+
+"float shTap(int sl,vec3 q){return sl==0?texture(uSh0,q):texture(uSh1,q);}\n"+
+"float shadowF(int i,vec3 wp,vec3 n){float s=uLS[i].w;if(s<0.5)return 1.0;int sl=s>1.5?1:0;\n"+
+" float tx=uSB[sl].x*(uLP[i].w<0.5?1.0:length(uLP[i].xyz-wp));vec4 v=uSM[sl]*vec4(wp+n*tx*1.5,1.0);vec3 q=v.xyz/v.w*0.5+0.5;\n"+
+" if(q.x<0.0||q.x>1.0||q.y<0.0||q.y>1.0||q.z>1.0)return 1.0;q.z-=uSB[sl].y;float e=1.0/2048.0,a=0.0;\n"+
+" for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)a+=shTap(sl,vec3(q.xy+vec2(float(x),float(y))*e,q.z));return a/9.0;}\n";
+var MLG=LGLSL.replace("vec3 lightAt(",SHGLSL+"vec3 lightAt(").replace("L+=uLC[i]*k*at;","L+=uLC[i]*k*at*shadowF(i,wp,n);");
+var MFS="#version 300 es\nprecision highp float;precision highp int;in vec3 vN;in vec3 vW;in vec4 vC;uniform vec3 uCam;uniform vec3 uAmb;"+MLG+"out vec4 o;\n"+
 "void main(){vec3 n=normalize(vN);if(dot(n,uCam-vW)<0.0)n=-n;vec3 L=lightAt(n,vW,uAmb);\n"+
 " o=vec4(vC.rgb*L,1.0);}";
 function initMesh(){
   if(MP)return MP!==-1;
   var pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,MVS));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,MFS));gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){MP=-1;try{console.error("mesh shader: "+gl.getProgramInfoLog(pr))}catch(_){}return false}
-  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
+  MP=pr;MP.u={};["uV","uP","uM","uCam","uAmb","uLN","uSC","uLP[0]","uLC[0]","uLA[0]","uLD[0]","uLS[0]","uSM[0]","uSB[0]","uSh0","uSh1"].forEach(function(n){MP.u[n]=gl.getUniformLocation(pr,n)});return true;
 }
 function uploadMesh(m){
   if(!GL2||!initMesh())return;
@@ -1412,10 +1421,91 @@ function uploadMesh(m){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);
 }
 function freeMesh(m){if(!m||!gl)return;try{if(m.vbo)gl.deleteBuffer(m.vbo);if(m.ibo)gl.deleteBuffer(m.ibo)}catch(_){}m.vbo=m.ibo=null}
+var SHS=2048,SHP=null,SHT=[null,null],SHF=[null,null],SHD=null;
+var SHVS="#version 300 es\nlayout(location=0) in vec3 aP;uniform mat4 uLVP;uniform mat4 uM;void main(){gl_Position=uLVP*uM*vec4(aP,1.0);}";
+var SHFS="#version 300 es\nprecision highp float;out vec4 o;void main(){o=vec4(1.0);}";
+function shTexNew(size){
+  var t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,size,size,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
+  return t;
+}
+function shInit(){
+  if(SHP)return SHP!==-1;
+  var pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,SHVS));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,SHFS));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){SHP=-1;try{console.error("shadow shader: "+gl.getProgramInfoLog(pr))}catch(_){}return false}
+  SHP=pr;SHP.u={uLVP:gl.getUniformLocation(pr,"uLVP"),uM:gl.getUniformLocation(pr,"uM")};SHD=shTexNew(1);return true;
+}
+function shSlot(k){
+  if(SHT[k])return;
+  SHT[k]=shTexNew(SHS);SHF[k]=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,SHF[k]);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,SHT[k],0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+}
+function shOrtho(r,n,f){return new Float32Array([1/r,0,0,0,0,1/r,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])}
+/* world box of every mesh, as a centre and radius */
+function shBounds(ms){
+  var mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  ms.forEach(function(o){var e=o.mesh.ext,M=objModel(o);
+    for(var i=0;i<8;i++){var x=i&1?e.x1:e.x0,y=i&2?e.y1:e.y0,z=i&4?e.z1:e.z0;
+      var w=[M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14]];
+      for(var k=0;k<3;k++){if(w[k]<mn[k])mn[k]=w[k];if(w[k]>mx[k])mx[k]=w[k]}}});
+  var c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];
+  return {c:c,r:Math.max(0.5,Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])/2)};
+}
+/* light matrix and bias for one shadow light (the walk-around uses the same rules) */
+function shLight(o,Lt,i,B){
+  var up0=[0,1,0],eye,tg=B.c,P,tx,bias;
+  if(o.kind==="sun"){
+    var d=[Lt.lp[i*4],Lt.lp[i*4+1],Lt.lp[i*4+2]];eye=[B.c[0]+d[0]*(B.r+0.5),B.c[1]+d[1]*(B.r+0.5),B.c[2]+d[2]*(B.r+0.5)];
+    if(Math.abs(d[1])>0.99)up0=[0,0,1];
+    var f=2*B.r+1;P=shOrtho(B.r,0.1,f);tx=2*B.r/SHS;bias=1.5*tx/(f-0.1);
+  }else{
+    eye=[Lt.lp[i*4],Lt.lp[i*4+1],Lt.lp[i*4+2]];var a=[Lt.ld[i*4],Lt.ld[i*4+1],Lt.ld[i*4+2]];tg=[eye[0]+a[0],eye[1]+a[1],eye[2]+a[2]];
+    if(Math.abs(a[1])>0.99)up0=[0,0,1];
+    var fov=Math.min(170,clamp(lxGet(o,"cone"),2,170)+8),far=Math.hypot(eye[0]-B.c[0],eye[1]-B.c[1],eye[2]-B.c[2])+B.r+1;
+    P=persp(fov*Math.PI/180,1,0.1,far);tx=2*Math.tan(fov*Math.PI/360)/SHS;bias=0.0005;
+  }
+  return {vp:mat4mul(P,lookAt(eye,tg,up0)),sb:[tx,bias]};
+}
+var SHSTATE=null;
+function shPass(Lt,ms){
+  SHSTATE=null;
+  if(!Lt.sh||!Lt.sh.length||!shInit())return;
+  var cast=ms.filter(function(o){return !o.mesh.cull&&o.mesh.vbo}),B=shBounds(ms),fb=gl.getParameter(gl.FRAMEBUFFER_BINDING),vp=gl.getParameter(gl.VIEWPORT),st=[];
+  gl.useProgram(SHP);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);
+  var li=-1;
+  Lt.sh.forEach(function(o,k){
+    var i=0,idx=0;OBJS.forEach(function(q){if(isLight(q)&&q.vis&&idx<8){if(q===o)i=idx;idx++}});
+    var L=shLight(o,Lt,i,B);shSlot(k);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,SHF[k]);gl.viewport(0,0,SHS,SHS);gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(SHP.u.uLVP,false,L.vp);
+    cast.forEach(function(m){
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.mesh.vbo);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);gl.vertexAttribDivisor(0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.mesh.ibo);gl.uniformMatrix4fv(SHP.u.uM,false,objModel(m));
+      gl.drawElements(gl.TRIANGLES,m.mesh.ni,gl.UNSIGNED_INT,0);
+    });
+    st.push(L);
+  });
+  gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(vp[0],vp[1],vp[2],vp[3]);
+  SHSTATE=st;
+}
+function shBind(u){
+  var sm=new Float32Array(32),sb=new Float32Array(4),k;
+  for(k=0;k<2;k++){
+    var on=SHSTATE&&SHSTATE[k];
+    if(on){sm.set(SHSTATE[k].vp,k*16);sb.set(SHSTATE[k].sb,k*2)}
+    gl.activeTexture(gl.TEXTURE0+6+k);gl.bindTexture(gl.TEXTURE_2D,on?SHT[k]:SHD);
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniformMatrix4fv(u["uSM[0]"],false,sm);gl.uniform2fv(u["uSB[0]"],sb);gl.uniform1i(u.uSh0,6);gl.uniform1i(u.uSh1,7);
+}
 function drawMeshes(V,Pm,eye){
   var ms=meshObjs();if(!ms.length||!initMesh())return;
   var Lt=lightsData(true),u=MP.u;
-  gl.useProgram(MP);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  shPass(Lt,ms);
+  gl.useProgram(MP);shBind(u);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
   gl.uniformMatrix4fv(u.uV,false,V);gl.uniformMatrix4fv(u.uP,false,Pm);gl.uniform3f(u.uCam,eye[0],eye[1],eye[2]);
   gl.uniform3f(u.uAmb,S.amb,S.amb,S.amb);
   ms.forEach(function(o){
@@ -2431,6 +2521,7 @@ var PANES={
       var gr=lxGet(o,"side")==="gradient";
       h+='<p class="lbl">Side shading</p><div class="seg" role="group" aria-label="Side shading"><button type="button" data-act="lxSide" data-v="surface" aria-pressed="'+!gr+'">Surface</button><button type="button" data-act="lxSide" data-v="gradient" aria-pressed="'+gr+'">Gradient</button></div>'+
         (gr?osl("lx_sstr","Gradient strength",0,1,0.02)+osl("lx_ssoft","Gradient softness",0.05,1,0.02):'<p class="note">Surface shades by which way each bit of surface faces. Gradient ignores that and just darkens the side of the object away from this light.</p>')+
+        (o.kind!=="point"?'<p class="lbl">Shadows</p><div class="seg" role="group" aria-label="Shadows"><button type="button" data-act="lxShadow" data-v="0" aria-pressed="'+!lxGet(o,"shadow")+'">Off</button><button type="button" data-act="lxShadow" data-v="1" aria-pressed="'+!!lxGet(o,"shadow")+'">On</button></div><p class="note">Shapes and models cast and receive shadows from this light. Splats do not. The room does not cast a shadow, so the sun shines in through the ceiling. Two shadow lights at most.</p>':'')+
         '<button class="btn small" type="button" data-act="oDel">Delete this light</button>';
     return h;
   },
@@ -2720,6 +2811,7 @@ $("popB").addEventListener("click",function(e){
   else if(a==="oAddSun")addLight("sun");
   else if(a==="oAddPoint")addLight("point");
   else if(a==="oAddSpot")addLight("spot");
+  else if(a==="lxShadow"&&SEL&&isLight(SEL)){SEL.lx=SEL.lx||{};SEL.lx.shadow=+el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="lxSide"&&SEL&&isLight(SEL)){SEL.lx=SEL.lx||{};SEL.lx.side=el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="camAdd")addCamera();
   else if(tlAct(a,el)){}
