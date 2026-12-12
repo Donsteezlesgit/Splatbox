@@ -30,7 +30,7 @@ async def run(br,site,fx):
       var l2=addLight('point');l2.pos=[-3,2.6,-1];l2.inten=2.5;l2.color='#ffd9a0';
       var l3=addLight('spot');l3.pos=[1,3.2,3];l3.R=rotFromTo([0,1,0],[0.1,1,0.9]);l3.inten=4;l3.color='#a0c8ff';l3.lx={cone:55,soft:0.4,range:9,shadow:window.__SH?1:0};
       addCamera();var cm=ACAM;cm.pos=[-1,1.6,6.5];cm.R=rFromEuler(-6,8,0);cm.fov=62;cm.fdist=5;cm.name='Entrance';
-      ACAM=cm;SEL=null;persistObjs();0})()""")
+      addProj();ACAM=cm;SEL=null;persistObjs();0})()""")
     await t.wait(400)
     cam=await t.ev("(function(){var c=OBJS.filter(function(o){return o.kind==='camera'})[0];return {pos:c.pos,R:c.R,fov:c.fov}})()")
     # ---- the editor's picture, through that camera, at a fixed size
@@ -154,7 +154,7 @@ async def run(br,site,fx):
         ok("GLB read by trimesh",False,repr(e)[:200])
     import json as _j,struct
     jl=int.from_bytes(raw[12:16],"little"); gj=_j.loads(raw[20:20+jl])
-    ok("GLB has one camera and three lights",len(gj.get("cameras",[]))==1 and len(gj["extensions"]["KHR_lights_punctual"]["lights"])==3,gj.get("cameras"))
+    ok("GLB has the camera, the projector (as a camera) and three lights",len(gj.get("cameras",[]))==2 and len(gj["extensions"]["KHR_lights_punctual"]["lights"])==3,gj.get("cameras"))
     ok("shape names are kept",{"Room 1","Box 1","Plane 1","Cylinder 1","Sphere 1"}<=set(n["name"] for n in gj["nodes"]))
     ln=[n for n in gj["nodes"] if "extensions" in n and gj["extensions"]["KHR_lights_punctual"]["lights"][n["extensions"]["KHR_lights_punctual"]["light"]]["type"]=="directional"][0]
     m=ln["matrix"]; dz=[-m[8],-m[9],-m[10]]
@@ -193,7 +193,7 @@ async def run(br,site,fx):
       var tg=document.querySelector('#pvp input[type=checkbox]');tg.checked=false;tg.dispatchEvent(new Event('input'));return {x0:x0,x1:x1,vis:c.visible,cams:document.querySelectorAll('#pvb button').length}})()""")
     ok("the move slider moves the shape by the set amount",abs((r2["x1"]-r2["x0"])-0.5)<1e-5,r2)
     ok("the toggle hides it",r2["vis"] is False)
-    ok("a button per camera plus Orbit, Walk, Controls",r2["cams"]==4,r2["cams"])
+    ok("a button per camera plus Orbit, Walk, Beams, Controls",r2["cams"]==5,r2["cams"])
     if os.environ.get('PVSHOT'):
         await v2.evaluate("document.querySelector('#pvb button:last-child').click()"); await v2.wait_for_timeout(300); await v2.screenshot(path='/tmp/pv_ui.png')
     await v2.close()

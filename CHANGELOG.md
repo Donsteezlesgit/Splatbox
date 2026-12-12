@@ -10,6 +10,7 @@ Newest first. Stable = the main link. Each version is also a git tag (v018 etc.)
 - New: **.glb export** (Add > Shapes > Export for C4D / Unreal). Shapes with their names, cameras and lights, in metres, Y up. Light strengths are approximate in other programs (they light differently).
 - New: **shadows** from sun and spot lights (light panel > Shadows, off by default). Shapes and models cast and receive them; splats do not, and the room does not cast, so the sun shines in through its ceiling. Two shadow lights at most. The walk-around draws the same shadows, and a test compares both pictures.
 - New: **stretch** on shapes and 3D models: Size and stretch panel, x / y / z on top of Scale (1 = none). It is saved, copied, kept in the scene file, the .glb and the walk-around. The Scale handle in the view still scales evenly.
+- New: **projector** (Add > Lights > Add projector). Place and aim it; set throw ratio, lens shift up/down and left/right, roll, picture shape (16:9, 16:10, 4:3, 1:1), brightness and how far the beam outline is drawn. The outline shows the picture it throws, with an arrow for the top. It does not light the scene. It is kept in the scene file (as `projector`), as a camera with extras in the .glb, and as a Beams button in the walk-around. No picture is thrown yet.
 - Not done yet: video on surfaces, a projector object, audio, walkthrough video, kit list.
 
 ## Version 060
