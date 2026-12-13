@@ -89,7 +89,7 @@ async def run(br,site,fx):
     await v.evaluate("__pv.render&&__pv.render()")
     # ---- layout and number boxes (V064)
     ok("Controls open by default on a wide screen",await v.evaluate("document.getElementById('pvp').style.display==='block'"))
-    ok("sections: Projector A, Projector B, Room and set, Counts",await v.evaluate("Array.from(document.querySelectorAll('#pvp summary')).map(function(s){return s.textContent}).join('|')")=="Projector A|Projector B|Room and set|Counts",await v.evaluate("Array.from(document.querySelectorAll('#pvp summary')).map(function(s){return s.textContent}).join('|')"))
+    ok("sections: Room light, Projector A, Projector B, Room and set, Counts",await v.evaluate("Array.from(document.querySelectorAll('#pvp summary')).map(function(s){return s.textContent}).join('|')")=="Room light and stands|Projector A|Projector B|Room and set|Counts",await v.evaluate("Array.from(document.querySelectorAll('#pvp summary')).map(function(s){return s.textContent}).join('|')"))
     ok("every slider has a number box beside it",await v.evaluate("Array.from(document.querySelectorAll('#pvp .pvr')).every(function(r){return !!r.querySelector('input[type=number]')})"))
     i=idx("Projector A: Move across")
     nb="document.querySelectorAll('#pvp .pvc')[%d].querySelector('input[type=number]')"%i

@@ -1,6 +1,12 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 066
+- New: **projectors have a physical model** (body and lens) in the editor and in the walk-around. It turns and moves with the projector.
+- New: **stands.** Each projector has a Stand setting: Automatic (a tripod when it is off the floor, nothing on the floor), Tripod, Ceiling mount, None. A ceiling mount hangs from the room's ceiling if you have a room shape, otherwise from a pole whose length you set. A switch hides the stand. The walk-around has a Show projector stands switch. Saved in the scene file (mount, standVisible, poleLength).
+- New: **Room light.** A slider under View, Room light (dark to bright), in the editor. It is saved in the scene file and is the starting level in the walk-around, where viewers also get a Room light slider. New pre-viz files start darker (0.15) so projector brightness reads properly.
+- Changed: **notes are split.** Project notes (private) stay in your scene file and are never put in the walk-around. Walk-around notes (shown to viewers) are a separate box and the only notes exported. Scene file keys: notes, walkAroundNotes.
+
 ## Version 065
 - Fixed: **the walk-around could be exported with an old layout after an update.** The files that make the walk-around (viewer.js and the 3D library) were kept in a cache that never refreshed, so a device that had opened Pre-viz once kept exporting with the old viewer, missing newer features such as the grouped sliders and number boxes. They are now fetched from the network first and the cache is only used when you are offline. Open the app twice after updating to pick this up.
 

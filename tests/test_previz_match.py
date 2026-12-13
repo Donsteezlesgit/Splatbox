@@ -187,10 +187,10 @@ async def run(br,site,fx):
     v2=await ctx.new_page(); e2=[]
     v2.on("pageerror",lambda e:e2.append(str(e))); await v2.set_viewport_size({"width":W,"height":H})
     await v2.goto("file://"+p2+"?aa=0"); await v2.wait_for_timeout(1000)
-    ok("the walk-around shows a Controls button and two sliders",await v2.evaluate("document.querySelectorAll('#pvp .pvc').length")==2 and not e2,e2)
+    ok("the walk-around shows a Controls button and two sliders",await v2.evaluate("document.querySelectorAll('#pvp .pvc').length")>=3 and not e2,e2)
     r2=await v2.evaluate("""(function(){var c=__pv.shapes.filter(function(m){return m.userData.o.name==='Cylinder 1'})[0];var x0=c.matrix.elements[12];
-      var rng=document.querySelector('#pvp input[type=range]');rng.value='0.5';rng.dispatchEvent(new Event('input'));var x1=c.matrix.elements[12];
-      var tg=document.querySelector('#pvp input[type=checkbox]');tg.checked=false;tg.dispatchEvent(new Event('input'));return {x0:x0,x1:x1,vis:c.visible,cams:document.querySelectorAll('#pvb button').length}})()""")
+      var rng=document.querySelectorAll('#pvp input[type=range]')[1];rng.value='0.5';rng.dispatchEvent(new Event('input'));var x1=c.matrix.elements[12];
+      var tg=document.querySelector('#pvp details:not(:first-of-type) input[type=checkbox]');tg.checked=false;tg.dispatchEvent(new Event('input'));return {x0:x0,x1:x1,vis:c.visible,cams:document.querySelectorAll('#pvb button').length}})()""")
     ok("the move slider moves the shape by the set amount",abs((r2["x1"]-r2["x0"])-0.5)<1e-5,r2)
     ok("the toggle hides it",r2["vis"] is False)
     ok("a button per camera plus Orbit, Walk, Beams, Controls",r2["cams"]==5,r2["cams"])

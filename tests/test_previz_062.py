@@ -120,6 +120,7 @@ async def run(br,site,fx):
     ok("update from file changed label, off and notes",await t.ev("findObj('pa').label==='Renamed label'&&findObj('pa').pj.off===true&&cur.notes==='Updated notes'"))
     await t.ev("undoDo();0"); await t.wait(600)
     ok("and one undo puts the notes back",await t.ev("cur.notes")=="Venue is tight",await t.ev("cur.notes"))
+    await t.ev("cur.wnotes='Venue is tight';0")
     # ---- walk-around has labels, notes, sliders, grid, off
     await t.ev("closeTool();openTool('pvexport');0"); await t.wait(300)
     async with pg.expect_download(timeout=90000) as dl:

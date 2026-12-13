@@ -590,7 +590,7 @@ html.ax-dys body{letter-spacing:.03em;word-spacing:.1em;line-height:1.6}
 var $=function(id){return document.getElementById(id)};
 var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
 var FOV=50*Math.PI/180, TY=Math.tan(FOV/2);
-var VERSION="Version 065";
+var VERSION="Version 066";
 /* BETA = the copy served from /beta/. It has its own project storage so testing can never touch real projects. FORMAT = project file format number. */
 var BETA=/\/beta\//.test(location.pathname),ROOT=BETA?"../":"",FORMAT=7;
 var DEPTHP=null,DF={fbo:null,tex:null,rb:null,w:0,h:0,f32:false};
@@ -1116,12 +1116,12 @@ var OBJ_KINDS=["splat","mesh","sun","point","spot","camera"];
 var LXD={range:0,fall:2,cone:35,soft:0.3,side:"surface",sstr:1,ssoft:0.5,shadow:0};
 function lxGet(o,k){return o&&o.lx&&o.lx[k]!==undefined?o.lx[k]:LXD[k]}
 /* V061: projectors. A projector is a spot-kind object with o.pj; it throws a picture, it does not light the scene. */
-var PJD={throw:1.6,asp:1.7778,shx:0,shy:0,roll:0,lum:3000,len:6};
-var PJR={throw:[0.2,6],asp:[0.3,4],shx:[-2,2],shy:[-2,2],roll:[-360,360],lum:[0,100000],len:[0.5,60]};
+var PJD={throw:1.6,asp:1.7778,shx:0,shy:0,roll:0,lum:3000,len:6,pole:1.2};
+var PJR={throw:[0.2,6],asp:[0.3,4],shx:[-2,2],shy:[-2,2],roll:[-360,360],lum:[0,100000],len:[0.5,60],pole:[0.2,8]};
 function isProj(o){return !!o&&o.kind==="spot"&&!!o.pj}
 function pjGet(o,k){return o&&o.pj&&o.pj[k]!==undefined?o.pj[k]:PJD[k]}
 function pjSet(o,k,v){if(!PJR[k]||!isFinite(+v))return;o.pj=o.pj||{};o.pj[k]=clamp(+v,PJR[k][0],PJR[k][1])}
-function pjTxt(k,v){return k==="throw"?(+v).toFixed(2)+":1":k==="shx"||k==="shy"?Math.round(v*100)+"%":k==="roll"?Math.round(v)+"\u00b0":k==="lum"?Math.round(v)+" lm":k==="len"?(+v).toFixed(1)+" m":(+v).toFixed(2)}
+function pjTxt(k,v){return k==="throw"?(+v).toFixed(2)+":1":k==="shx"||k==="shy"?Math.round(v*100)+"%":k==="roll"?Math.round(v)+"\u00b0":k==="lum"?Math.round(v)+" lm":k==="len"||k==="pole"?(+v).toFixed(1)+" m":(+v).toFixed(2)}
 /* the picture's axes: forward = the light's aim, up = world up flattened against it, turned by roll */
 function pjBasis(o){
   var a=lightAim(o),up=Math.abs(a[1])>0.99?[0,0,-1]:[0,1,0],d=up[0]*a[0]+up[1]*a[1]+up[2]*a[2];
@@ -1129,6 +1129,52 @@ function pjBasis(o){
   var rt=[a[1]*up[2]-a[2]*up[1],a[2]*up[0]-a[0]*up[2],a[0]*up[1]-a[1]*up[0]],r=pjGet(o,"roll")*Math.PI/180,c=Math.cos(r),sn=Math.sin(r);
   return {aim:a,right:[rt[0]*c+up[0]*sn,rt[1]*c+up[1]*sn,rt[2]*c+up[2]*sn],up:[up[0]*c-rt[0]*sn,up[1]*c-rt[1]*sn,up[2]*c-rt[2]*sn]};
 }
+/* V066: the projector's body and stand, built as one mesh in world coordinates (the same maths is in the walk-around). Body and lens always; a tripod or a ceiling pole under or over it. */
+function pvModelGeo(W,A,Rt,U,mount,ceil,floor){
+  var P=[],N=[],C=[],I=[];
+  function ad(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]}function sb(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}function sc(a,k){return [a[0]*k,a[1]*k,a[2]*k]}
+  function cr(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function nm(a){var l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]}
+  function vx(v,n,c){P.push(v[0],v[1],v[2]);N.push(n[0],n[1],n[2]);C.push(c[0],c[1],c[2],1);return P.length/3-1}
+  function box(c,ax,h,col){[[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]].forEach(function(f){var a=f[0],s=f[1],b1=(a+1)%3,b2=(a+2)%3,n=sc(ax[a],s),cc=ad(c,sc(n,h[a])),u=sc(ax[b1],h[b1]),w=sc(ax[b2],h[b2]),k=P.length/3;
+    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(q){vx(ad(cc,ad(sc(u,q[0]),sc(w,q[1]))),n,col)});I.push(k,k+1,k+2,k,k+2,k+3)})}
+  function seg(a,b,r,col){var d=sb(b,a),L=Math.hypot(d[0],d[1],d[2]);if(L<1e-4)return;d=sc(d,1/L);var p=nm(Math.abs(d[1])>0.95?cr(d,[1,0,0]):cr(d,[0,1,0])),q=cr(d,p),n=10,i;
+    for(i=0;i<n;i++){var t0=i/n*6.2832,t1=(i+1)/n*6.2832,r0=ad(sc(p,Math.cos(t0)),sc(q,Math.sin(t0))),r1=ad(sc(p,Math.cos(t1)),sc(q,Math.sin(t1))),k=P.length/3;
+      vx(ad(a,sc(r0,r)),r0,col);vx(ad(a,sc(r1,r)),r1,col);vx(ad(b,sc(r1,r)),r1,col);vx(ad(b,sc(r0,r)),r0,col);I.push(k,k+1,k+2,k,k+2,k+3);
+      k=P.length/3;vx(b,d,col);vx(ad(b,sc(r0,r)),d,col);vx(ad(b,sc(r1,r)),d,col);I.push(k,k+1,k+2);k=P.length/3;vx(a,sc(d,-1),col);vx(ad(a,sc(r0,r)),sc(d,-1),col);vx(ad(a,sc(r1,r)),sc(d,-1),col);I.push(k,k+2,k+1)}}
+  var bc=sb(W,sc(A,0.15)),body=[0.2,0.21,0.24],dark=[0.05,0.05,0.06],leg=[0.09,0.1,0.11];
+  box(bc,[Rt,U,A],[0.19,0.065,0.15],body);
+  seg(sb(W,sc(A,0.05)),ad(W,sc(A,0.01)),0.052,dark);
+  box(ad(bc,sc(Rt,0.12)),[Rt,U,A],[0.04,0.067,0.1],[0.28,0.29,0.32]);
+  if(mount==="tripod"){
+    var B0=sb(bc,sc(U,0.065)),H=[B0[0],B0[1]-0.05,B0[2]],hg=H[1]-floor;
+    if(hg>0.06){box(sb(B0,[0,0.012,0]),[[1,0,0],[0,1,0],[0,0,1]],[0.07,0.012,0.07],leg);seg(sb(B0,[0,0.01,0]),H,0.03,leg);
+      var hz=nm([-A[0],0,-A[2]]);if(Math.hypot(hz[0],hz[2])<0.01)hz=[0,0,1];var ang=Math.atan2(hz[2],hz[0]),rr=Math.min(0.75,0.12+hg*0.3),i;
+      for(i=0;i<3;i++){var a=ang+i*2.0944;seg(H,[H[0]+Math.cos(a)*rr,floor,H[2]+Math.sin(a)*rr],0.014,leg)}}
+  }else if(mount==="ceiling"&&isFinite(ceil)){
+    var T=ad(bc,sc(U,0.065));if(ceil>T[1]+0.05){box(ad(T,[0,0.02,0]),[Rt,U,A],[0.05,0.02,0.05],leg);seg(ad(T,[0,0.03,0]),[T[0],ceil-0.01,T[2]],0.02,leg);box([T[0],ceil-0.008,T[2]],[[1,0,0],[0,1,0],[0,0,1]],[0.14,0.008,0.14],leg)}
+  }
+  return {P:P,N:N,C:C,I:I};
+}
+function pjMountOf(o){var m=(o.pj&&o.pj.mount)||"auto";if(o.pj&&o.pj.stand===false)return "none";if(m==="auto")return o.pos[1]>0.25?"tripod":"none";return m}
+function pjCeilY(o){
+  var best=null;OBJS.forEach(function(q){if(!q.prim||q.prim.t!=="room"||!q.vis)return;var s=q.scl||1,n=q.nsc||[1,1,1],w=q.prim.w*s*n[0],h=q.prim.h*s*n[1],d=q.prim.d*s*n[2];
+    if(Math.abs(o.pos[0]-q.pos[0])<=w/2&&Math.abs(o.pos[2]-q.pos[2])<=d/2){var top=q.pos[1]+h/2;if(top>o.pos[1]&&(best===null||top<best))best=top}});
+  return best===null?o.pos[1]+pjGet(o,"pole"):best;
+}
+/* each projector's body and stand is a hidden mesh object, rebuilt when the projector moves or its stand changes */
+function pjModelObj(o){
+  var B=pjBasis(o),mt=pjMountOf(o),W=worldOf(o),ce=mt==="ceiling"?pjCeilY(o):0;
+  var key=[W[0],W[1],W[2],B.aim.join(),B.up.join(),mt,ce].join("|"),pm=o._pm;
+  if(pm&&pm.key===key)return pm.obj;
+  if(pm&&pm.obj.mesh)freeMesh(pm.obj.mesh);
+  var g=pvModelGeo([0,0,0],B.aim,B.right,B.up,mt,ce-W[1],0-W[1]),nv=g.P.length/3,data=new Float32Array(nv*10),i;
+  for(i=0;i<nv;i++){data[i*10]=g.P[i*3];data[i*10+1]=g.P[i*3+1];data[i*10+2]=g.P[i*3+2]+ZC;data[i*10+3]=g.N[i*3];data[i*10+4]=g.N[i*3+1];data[i*10+5]=g.N[i*3+2];data[i*10+6]=g.C[i*4];data[i*10+7]=g.C[i*4+1];data[i*10+8]=g.C[i*4+2];data[i*10+9]=1}
+  var mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(i=0;i<nv;i++){var q;for(q=0;q<3;q++){var vv=data[i*10+q];if(vv<mn[q])mn[q]=vv;if(vv>mx[q])mx[q]=vv}}
+  var m={data:data,idx:Uint32Array.from(g.I),ni:g.I.length,nv:nv,cull:false,ext:{x0:mn[0],x1:mx[0],y0:mn[1],y1:mx[1],z0:mn[2],z1:mx[2]}};uploadMesh(m);
+  var ob={id:o.id+"~m",kind:"mesh",vis:true,pos:o.pos.slice(),R:[1,0,0,0,1,0,0,0,1],scl:1,nsc:[1,1,1],mesh:m,virt:true};
+  o._pm={key:key,obj:ob};return ob;
+}
+function pjModels(){var out=[];OBJS.forEach(function(o){if(isProj(o)&&o.vis&&o.mesh===undefined){var q=pjModelObj(o);if(q&&q.mesh&&q.mesh.vbo)out.push(q)}});return out}
 /* the picture at distance d: four corners (bottom-left, bottom-right, top-right, top-left), centre, size */
 function pjRect(o,d){
   var B=pjBasis(o),W=worldOf(o),w=d/pjGet(o,"throw"),h=w/pjGet(o,"asp"),i,cn=[W[0]+B.aim[0]*d+B.up[0]*pjGet(o,"shy")*h+B.right[0]*pjGet(o,"shx")*w,W[1]+B.aim[1]*d+B.up[1]*pjGet(o,"shy")*h+B.right[1]*pjGet(o,"shx")*w,W[2]+B.aim[2]*d+B.up[2]*pjGet(o,"shy")*h+B.right[2]*pjGet(o,"shx")*w],k=[];
@@ -1775,7 +1821,7 @@ function pjBind(u){
 }
 function drawMeshes(V,Pm,eye){
   spSync(V,eye);
-  var ms=meshObjs();if(!ms.length||!initMesh())return;
+  var ms=meshObjs();if(!initMesh())return;ms=ms.concat(pjModels());if(!ms.length)return;
   var Lt=lightsData(true),u=MP.u;
   shPass(Lt,ms);pjPass(ms);
   gl.useProgram(MP);shBind(u);pjBind(u);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -2603,10 +2649,10 @@ var ICON={
   camera:'<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/>',
   export:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
-var EDIT_T={pvproj:1,pvkit:1,pvexport:1,pvjob:1,pvlabels:1,sliders:1,notes:1,measure:1,addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
+var EDIT_T={pvroom:1,pvproj:1,pvkit:1,pvexport:1,pvjob:1,pvlabels:1,sliders:1,notes:1,measure:1,addshape:1,primobj:1,add:1,objects:1,crop:1,select:1,orient:1,file:1},OBJTOOL={objects:1,ofx:1,crop:1,select:1,orient:1,lightobj:1,camobj:1,dof:1,primobj:1};
 var TOOLS=[["add","Bring in"],["addlight","Lights"],["addcam","Camera"],["colour","Colour"],["looks","Look"],["lens","Lens"],["fx","Depth and effects"],["lighting","Light the splats"],["display","Display"],["freeview","Free view"],["helpers","Grids and axes"],["file","File"],["capture","Capture"],["hist","History"],["objects","Transform"],["ofx","Object look"],["crop","Crop"],["select","Select"],["orient","Orient"],["lightobj","Light"],["camobj","Camera"],["dof","Depth of field"]];
 ICON.dof=ICON.depth;ICON.addshape=ICON.add;ICON.sliders=ICON.add;ICON.notes=ICON.add;ICON.measure=ICON.add;ICON.primobj=ICON.objects;
-TOOLS.push(["pvproj","Projectors and speakers"],["pvkit","Kit list"],["pvexport","Save and export"],["pvjob","Job folder"],["pvlabels","Labels"],["addshape","Shapes"],["primobj","Size and stretch"],["sliders","Walk-around sliders"],["notes","Notes and labels"],["measure","Measure and cables"]);
+TOOLS.push(["pvproj","Projectors and speakers"],["pvkit","Kit list"],["pvexport","Save and export"],["pvjob","Job folder"],["pvlabels","Labels"],["pvroom","Room light"],["addshape","Shapes"],["primobj","Size and stretch"],["sliders","Walk-around sliders"],["notes","Notes and labels"],["measure","Measure and cables"]);
 ICON.hist='<path d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.4L4 8"/><path d="M4 3v5h5M12 8v4l3 2"/>';ICON.fx=ICON.depth;ICON.ofx=ICON.colour;
 ICON.colour='<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>';
 ICON.lens='<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v4M4 12h4M20 12h-4M12 20v-4"/>';
@@ -2725,6 +2771,7 @@ function projPanel(o){
    '<p class="lbl">Direction (rotation, degrees)'+kdO(o,"rot")+'</p><div class="xyz">'+numIn("r0","5")+numIn("r1","5")+numIn("r2","5")+'</div>'+
    osl("pj_throw","Throw ratio (distance / image width)",0.3,4,0.01)+osl("pj_shy","Lens shift up / down",-1,1,0.01)+osl("pj_shx","Lens shift left / right",-1,1,0.01)+osl("pj_roll","Roll (turn the picture)",-180,180,1)+osl("pj_lum","Brightness (lumens)",500,20000,100)+osl("pj_len","Beam drawn to (m)",1,30,0.5)+
    (kitModels().length?'<p class="lbl">Projector model</p><select class="txt" data-pjmodel="1" aria-label="Projector model"><option value="">Custom</option>'+kitModels().map(function(m){return '<option value="'+esc(m.name)+'"'+(o.pj&&o.pj.model===m.name?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>':'')+'<p class="lbl">Picture shape</p><div class="seg" role="group" aria-label="Picture shape">'+[["16:9",16/9],["16:10",1.6],["4:3",4/3],["1:1",1]].map(function(q){return '<button type="button" data-act="pjAsp" data-v="'+q[1]+'" aria-pressed="'+(Math.abs(pjGet(o,"asp")-q[1])<0.004)+'">'+q[0]+'</button>'}).join("")+'</div>'+
+   '<p class="lbl">Stand</p><div class="seg" role="group" aria-label="Stand">'+[["auto","Automatic"],["tripod","Tripod"],["ceiling","Ceiling mount"],["none","None"]].map(function(q){return '<button type="button" data-act="pjMount" data-v="'+q[0]+'" aria-pressed="'+((o.pj&&o.pj.mount||"auto")===q[0])+'">'+q[1]+'</button>'}).join("")+'</div><div class="row2"><button class="btn small" type="button" data-act="pjStand" aria-pressed="'+(o.pj&&o.pj.stand===false?"false":"true")+'">'+(o.pj&&o.pj.stand===false?"Show the stand":"Hide the stand")+'</button></div>'+((o.pj&&o.pj.mount)==="ceiling"?osl("pj_pole","Pole length if there is no room (m)",0.2,8,0.1):'')+'<p class="note">Automatic: a tripod when the projector is off the floor, nothing when it is on the floor. A ceiling mount hangs from the room\'s ceiling if you have a room shape.</p>'+
    '<p class="lbl">Projector</p><div class="row2"><button class="btn small" type="button" data-act="pjOff" aria-pressed="'+(o.pj&&o.pj.off?"true":"false")+'">'+(o.pj&&o.pj.off?"Turn projector on":"Turn projector off")+'</button><button class="btn small" type="button" data-act="pjGrid">'+(pjUseGrid(o)?"Hide test grid":"Show test grid")+'</button></div><p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">'+(o.pj&&o.pj.off?"This projector is off: no picture, no light, no coverage.":pjUseGrid(o)?"The test grid is showing"+(o.blob?" instead of your picture.":" because there is no picture yet. Add a picture and it goes away by itself."):"The test grid is hidden.")+'</p>'+
    '<p class="lbl">Aim at</p>'+pjAimSelect(o)+'<button class="btn small" type="button" data-act="pjAim">Aim the picture centre at it</button><p class="note">Turns this projector, and nothing else: it stays where it is and keeps its lens shift and roll. It does not correct keystone.</p>'+
    '<div id="pjCov" class="note" style="line-height:1.55;margin:10px 0"></div>'+
@@ -2855,6 +2902,7 @@ var PANES={
   pvexport:function(){if(typeof UPD!=="undefined"&&UPD)return updHtml();return '<p class="lbl">Scene file</p><button class="btn small" type="button" data-act="pSave">Save scene file (.previz.json)</button><button class="btn small" type="button" data-act="pWalk">Export walk-around (.html)</button><button class="btn small" type="button" data-act="pGlb">Export for C4D / Unreal (.glb)</button><button class="btn small" type="button" data-act="pRec">Record walkthrough video (with sound)</button><p class="note">The walkthrough video records your camera move as it plays, live, with the projected pictures and the sound the camera would hear. It takes as long as the move. The walk-around is one web page for a client: orbit, walk and jump between your cameras. It draws with the same lighting as this editor.'+(cur&&cur.controls&&cur.controls.length?' This project has '+cur.controls.length+' slider'+(cur.controls.length>1?'s':'')+' from the scene file; they appear in the walk-around.':'')+'</p><p class="note">A plain text file of the shapes, lights and cameras. Give it to Claude to change. When it comes back, use Update from file below: it changes this project to match and keeps your pictures, videos and sounds. Open scene file on the home screen opens it as a separate new project instead. Splats and imported models are not stored in it.</p><button class="btn small" type="button" data-act="updPick">Update this project from a scene file\u2026</button>'},
   pvjob:function(){return ''+(jobActive()?'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">This project is in your project folder as <b>'+esc(cur.dir)+'</b>. Exports are also copied into its exports folder, and job-notes.md there is kept up to date.</p><button class="btn small" type="button" data-act="jobNotes">Write job notes now</button>':'<p class="upd" style="margin:0 0 8px;color:var(--mute);font-size:13px;line-height:1.5">Not in a project folder, so exports only go to your downloads. Set a project folder on the Home screen (a Dropbox folder works) and this project becomes a job folder.</p>')+'<button class="btn small" type="button" data-act="jobCopy">Copy job notes</button>'},
   pvkit:function(){return '<button class="btn small" type="button" data-act="kitToggle">'+(KITSHOW?'Hide':'Show')+' kit list</button>'+(KITSHOW?'<pre class="note" id="kitPre" style="white-space:pre-wrap;user-select:text">'+esc(kitText())+'</pre><button class="btn small" type="button" data-act="kitCopy">Copy kit list</button><button class="btn small" type="button" data-act="kitSave">Save kit list (.txt)</button>':'')+'<p class="note">What the scene needs: projectors with throw ratio, picture size and brightness, speakers, cameras. Copy it to Claude to get kit suggested, or give Claude the projector models you are choosing between and they come back in the scene file.</p>'},
+  pvroom:function(){return sl("amb","Room light (dark to bright)",0,1,0.01)+'<p class="note">Turn it down to judge projector brightness. This is saved in the scene file and is the starting level in the walk-around, where viewers get their own slider.</p>'},
   pvlabels:function(){var lab=OBJS.filter(function(q){return q.label});return '<button class="btn small" type="button" data-act="lblToggle">'+(LBLON?'Hide labels in the editor':'Show labels in the editor')+'</button><p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Labels float over objects in the editor (not when you look through a camera) and in the walk-around. '+(lab.length?lab.length+' labelled. Add or change a label under Notes.':'None yet. Add one under Notes.')+'</p>'},
   primobj:function(){var o=SEL&&SEL.kind==="mesh"?SEL:null;if(!o)return '<p class="note">Pick a shape or a 3D model to set its size and stretch.</p>';
     var h=o.prim?'<p class="lbl">Size in metres: width, height, depth</p><div class="xyz">'+numIn("zw","0.05")+numIn("zh","0.05")+numIn("zd","0.05")+'</div><p class="note">A plane ignores depth. A cylinder and a sphere use width and depth as the two diameters.</p><p class="lbl">Colour</p><div class="crow"><input type="color" class="txt" data-o="zcol" aria-label="Shape colour"></div>':'';
@@ -3197,6 +3245,8 @@ $("popB").addEventListener("click",function(e){
   else if(a==="spPlay"){if(SPA.on)spStop();else spStart();openTool("lightobj",true)}
   else if(a==="pjPick"&&SEL&&isProj(SEL))$("objPic").click();
   else if(a==="pjClear"&&SEL&&isProj(SEL))pjClearFile(SEL);
+  else if(a==="pjMount"&&SEL&&isProj(SEL)){SEL.pj=SEL.pj||{};if(el.dataset.v==="auto")delete SEL.pj.mount;else SEL.pj.mount=el.dataset.v;dirty=true;persistObjs();openTool("lightobj",true)}
+  else if(a==="pjStand"&&SEL&&isProj(SEL)){SEL.pj=SEL.pj||{};if(SEL.pj.stand===false)delete SEL.pj.stand;else SEL.pj.stand=false;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="pjOff"&&SEL&&isProj(SEL)){SEL.pj=SEL.pj||{};if(SEL.pj.off)delete SEL.pj.off;else SEL.pj.off=true;dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="pjGrid"&&SEL&&isProj(SEL)){SEL.pj=SEL.pj||{};SEL.pj.test=!pjUseGrid(SEL);dirty=true;persistObjs();openTool("lightobj",true)}
   else if(a==="pjAim"&&SEL&&isProj(SEL))pjAimGo(SEL);
@@ -6590,7 +6640,7 @@ function r3(x){return +(+x).toFixed(3)}
 function sceneObjOf(o){
     var b={id:o.id,name:o.name,position:o.pos.map(r3),rotationDeg:eulerOf(o.R).map(function(x){return +(+x).toFixed(2)}),visible:!!o.vis};if(o.label)b.label=o.label;
     if(o.kind==="mesh"&&o.prim){b.type=o.prim.t;b.size=[r3(o.prim.w),r3(o.prim.h),r3(o.prim.d)];b.colour=o.prim.color;b.scale=r3(o.scl||1);if(o.nsc)b.scaleAxes=o.nsc.map(r3)}
-    else if(isProj(o)){b.type="projector";b.projector={throwRatio:r3(pjGet(o,"throw")),aspect:r3(pjGet(o,"asp")),shiftX:r3(pjGet(o,"shx")),shiftY:r3(pjGet(o,"shy")),rollDeg:r3(pjGet(o,"roll")),lumens:Math.round(pjGet(o,"lum")),beamLength:r3(pjGet(o,"len"))};if(o.pj&&o.pj.file)b.projector.mediaFile=o.pj.file;if(o.pj&&o.pj.model)b.projector.model=o.pj.model;if(o.pj&&o.pj.off)b.projector.off=true;if(o.pj&&typeof o.pj.test==="boolean")b.projector.testGrid=o.pj.test}
+    else if(isProj(o)){b.type="projector";b.projector={throwRatio:r3(pjGet(o,"throw")),aspect:r3(pjGet(o,"asp")),shiftX:r3(pjGet(o,"shx")),shiftY:r3(pjGet(o,"shy")),rollDeg:r3(pjGet(o,"roll")),lumens:Math.round(pjGet(o,"lum")),beamLength:r3(pjGet(o,"len"))};if(o.pj&&o.pj.file)b.projector.mediaFile=o.pj.file;if(o.pj&&o.pj.model)b.projector.model=o.pj.model;if(o.pj&&o.pj.off)b.projector.off=true;if(o.pj&&o.pj.mount)b.projector.mount=o.pj.mount;if(o.pj&&o.pj.stand===false)b.projector.standVisible=false;if(o.pj&&o.pj.pole!==undefined)b.projector.poleLength=r3(o.pj.pole);if(o.pj&&typeof o.pj.test==="boolean")b.projector.testGrid=o.pj.test}
     else if(isSpk(o)){b.type="speaker";b.speaker={volume:r3(spGet(o,"vol")),refDistance:r3(spGet(o,"ref"))};if(o.sp&&o.sp.src){var VP=findObj(o.sp.src);if(VP){b.speaker.videoOf=VP.name;b.speaker.videoOfId=VP.id}}if(o.sp&&o.sp.file)b.speaker.mediaFile=o.sp.file}
     else if(isLight(o)){b.type="light";b.light=o.kind;b.colour=o.color||"#ffffff";b.intensity=o.inten;if(o.lx&&Object.keys(o.lx).length)b.options=Object.assign({},o.lx)}
     else if(isCam(o)){b.type="camera";b.fov=o.fov||50;b.focusDistance=r3(o.fdist||1.95)}
@@ -6602,6 +6652,7 @@ function sceneJSON(){
   var j={format:"previz-scene",version:1,name:(cur&&cur.name)||"Pre-viz",units:"metres",up:"Y",environment:{background:S.bg,ambient:+S.amb},objects:objs};
   if(cur&&cur.controls&&cur.controls.length)j.controls=JSON.parse(JSON.stringify(cur.controls));
   if(cur&&cur.notes)j.notes=cur.notes;
+  if(cur&&cur.wnotes)j.walkAroundNotes=cur.wnotes;
   if(cur&&cur.kit&&cur.kit.projectors&&cur.kit.projectors.length)j.kit=JSON.parse(JSON.stringify(cur.kit));
   return j;
 }
@@ -6707,7 +6758,8 @@ function pjPrepare(o,say){
   });
 }
 function exportWalkaround(){
-  var j=sceneJSON(),nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz",skip=OBJS.filter(function(o){return !(o.prim||isLight(o)||isCam(o))}).length;
+  var j=sceneJSON();delete j.notes;if(j.walkAroundNotes){j.notes=j.walkAroundNotes;delete j.walkAroundNotes}
+  var nm=String(j.name||"previz").replace(/[^\w-]+/g,"_").slice(0,40)||"previz",skip=OBJS.filter(function(o){return !(o.prim||isLight(o)||isCam(o))}).length;
   function get(f){return fetch(ROOT+"lib/previz/"+f).then(function(r){if(!r.ok)throw new Error("Couldn't load "+f);return r.text()})}
   busy(true,"Building the walk-around…");
   var sps=OBJS.filter(function(o){return isSpk(o)&&o.blob}),chain=Promise.resolve(),notes=[],prs=OBJS.filter(function(o){return isProj(o)&&o.blob}),over=prs.length>2;
@@ -6741,7 +6793,7 @@ function sceneRecs(j){
     }else if(b.type==="projector"){
       var pr=b.projector&&typeof b.projector==="object"?b.projector:{};base.kind="spot";base.inten=0;base.color="#ffffff";base.pj={};
       [["throw","throwRatio"],["asp","aspect"],["shx","shiftX"],["shy","shiftY"],["roll","rollDeg"],["lum","lumens"],["len","beamLength"]].forEach(function(q){if(pr[q[1]]!==null&&pr[q[1]]!==undefined&&isFinite(+pr[q[1]]))base.pj[q[0]]=clamp(+pr[q[1]],PJR[q[0]][0],PJR[q[0]][1])});
-      if(typeof pr.model==="string"&&pr.model)base.pj.model=pr.model.slice(0,60);if(pr.off===true)base.pj.off=true;if(typeof pr.testGrid==="boolean")base.pj.test=pr.testGrid;if(typeof pr.mediaFile==="string"&&pr.mediaFile)base.pj.want=pr.mediaFile.slice(0,60);
+      if(typeof pr.model==="string"&&pr.model)base.pj.model=pr.model.slice(0,60);if(pr.off===true)base.pj.off=true;if(pr.mount==="tripod"||pr.mount==="ceiling"||pr.mount==="none")base.pj.mount=pr.mount;if(pr.standVisible===false)base.pj.stand=false;if(pr.poleLength!==null&&pr.poleLength!==undefined&&isFinite(+pr.poleLength))base.pj.pole=clamp(+pr.poleLength,PJR.pole[0],PJR.pole[1]);if(typeof pr.testGrid==="boolean")base.pj.test=pr.testGrid;if(typeof pr.mediaFile==="string"&&pr.mediaFile)base.pj.want=pr.mediaFile.slice(0,60);
       recs.push(base);
     }else if(b.type==="speaker"){
       var sk=b.speaker&&typeof b.speaker==="object"?b.speaker:{};base.kind="point";base.inten=0;base.color="#ffffff";base.sp={};
@@ -6763,12 +6815,12 @@ function sceneRecs(j){
     ["min","max","step"].forEach(function(q){if(c[q]!==null&&c[q]!==undefined&&isFinite(+c[q]))k[q]=+c[q]});
     ctl.push(k);
   });
-  return {recs:recs,bm:bm,fid:fid,skipped:skipped,kit:kitClean(j.kit),bg:/^#[0-9a-f]{6}$/i.test(env.background||"")?env.background:null,amb:(env.ambient!==null&&env.ambient!==undefined&&isFinite(+env.ambient))?clamp(+env.ambient,0,1):null,controls:ctl,notes:typeof j.notes==="string"?j.notes.slice(0,4000):""};
+  return {recs:recs,bm:bm,fid:fid,skipped:skipped,kit:kitClean(j.kit),bg:/^#[0-9a-f]{6}$/i.test(env.background||"")?env.background:null,amb:(env.ambient!==null&&env.ambient!==undefined&&isFinite(+env.ambient))?clamp(+env.ambient,0,1):null,controls:ctl,notes:typeof j.notes==="string"?j.notes.slice(0,4000):"",wnotes:typeof j.walkAroundNotes==="string"?j.walkAroundNotes.slice(0,4000):""};
 }
 function openSceneFile(file){
   return file.text().then(function(txt){
     var r=sceneRecs(JSON.parse(txt)),nm=String((JSON.parse(txt).name)||file.name.replace(/\.previz\.json$|\.json$/i,"")||"Scene").slice(0,34)+" (from file)";
-    var p=newSpaceRec(nm);p.type="previz";p.objs=r.recs;if(r.kit)p.kit=r.kit;if(r.bg)p.settings.bg=r.bg;if(r.amb!==null)p.settings.amb=r.amb;if(r.notes)p.notes=r.notes;if(r.controls.length)p.controls=r.controls;
+    var p=newSpaceRec(nm);p.type="previz";p.objs=r.recs;if(r.kit)p.kit=r.kit;if(r.bg)p.settings.bg=r.bg;p.settings.amb=r.amb!==null?r.amb:0.15;if(r.notes)p.notes=r.notes;if(r.wnotes)p.wnotes=r.wnotes;if(r.controls.length)p.controls=r.controls;
     return dbPut(p).then(function(){return openSpace(p)}).then(function(){setStatus("Opened "+r.recs.length+" objects as a new project"+(r.skipped?" ("+r.skipped+" skipped).":"."),"ok")});
   }).catch(function(err){setStatus(err&&err.message?err.message:"Couldn't read that file.","bad")});
 }
@@ -6853,7 +6905,7 @@ function updPlan(j,fname){
   if(bg)env.push("background");if(am)env.push("ambient light");
   var ctl=Array.isArray(j.controls)&&j.controls.length&&!sameV(j.controls,cur&&cur.controls||[]);
   var kit=!!r.kit&&!sameV(r.kit,cur&&cur.kit||null);
-  var nt=(r.notes||"")!==(cur&&cur.notes||"")&&(r.notes||(cur&&cur.notes))?true:false;
+  var nt=((r.notes||"")!==(cur&&cur.notes||"")&&(r.notes||(cur&&cur.notes))||(r.wnotes||"")!==(cur&&cur.wnotes||"")&&(r.wnotes||(cur&&cur.wnotes)))?true:false;
   return {name:String(j.name||fname||"scene").slice(0,40),r:r,items:items,adds:adds,rems:rems,media:media,env:env,ctl:ctl,kit:kit,nt:nt,
     changed:items.filter(function(it){return it.ch.length}),
     none:!(items.some(function(it){return it.ch.length})||adds.length||rems.length||env.length||ctl||kit||nt)};
@@ -6912,7 +6964,7 @@ function updAfter(){
 }
 function updApply(rm){
   var P=UPD;if(!P||!cur)return Promise.resolve();
-  var idMap={},befores=[],remRecs=[],envB={bg:S.bg,amb:S.amb,notes:cur.notes||"",ctl:cur.controls?JSON.parse(JSON.stringify(cur.controls)):null,kit:cur.kit?JSON.parse(JSON.stringify(cur.kit)):null};
+  var idMap={},befores=[],remRecs=[],envB={bg:S.bg,amb:S.amb,notes:cur.notes||"",wnotes:cur.wnotes||"",ctl:cur.controls?JSON.parse(JSON.stringify(cur.controls)):null,kit:cur.kit?JSON.parse(JSON.stringify(cur.kit)):null};
   P.items.forEach(function(it){idMap[it.rc.id]=it.o.id});
   var addRecs=P.adds.map(function(a){
     var rc=a.rc;if(findObj(rc.id)){var nid=uid();idMap[rc.id]=nid;rc.id=nid}else idMap[rc.id]=rc.id;return rc;
@@ -6930,13 +6982,13 @@ function updApply(rm){
     if(env.amb!==null)S.amb=env.amb;
     if(P.ctl)cur.controls=JSON.parse(JSON.stringify(P.r.controls));
     if(P.kit)cur.kit=JSON.parse(JSON.stringify(P.r.kit));
-    if(P.nt){if(P.r.notes)cur.notes=P.r.notes;else delete cur.notes}
+    if(P.nt){if(P.r.notes)cur.notes=P.r.notes;else delete cur.notes;if(P.r.wnotes)cur.wnotes=P.r.wnotes;else delete cur.wnotes}
     try{applyLook()}catch(_){}
     var afters=befores.map(function(b){var o=findObj(b.id);return {id:b.id,rec:o?objRec(o):null}});
     var addIds=addRecs.map(function(r){return r.id});
     var addAfter=addIds.map(function(id){var o=findObj(id);return o?objRec(o):null}).filter(Boolean);
-    var envA={bg:S.bg,amb:S.amb,notes:cur.notes||"",ctl:cur.controls?JSON.parse(JSON.stringify(cur.controls)):null,kit:cur.kit?JSON.parse(JSON.stringify(cur.kit)):null};
-    function setEnv(e){S.bg=e.bg;S.amb=e.amb;if(e.notes)cur.notes=e.notes;else delete cur.notes;if(e.ctl)cur.controls=JSON.parse(JSON.stringify(e.ctl));else delete cur.controls;if(e.kit)cur.kit=JSON.parse(JSON.stringify(e.kit));else delete cur.kit;try{applyLook()}catch(_){}try{syncControls()}catch(_){}}
+    var envA={bg:S.bg,amb:S.amb,notes:cur.notes||"",wnotes:cur.wnotes||"",ctl:cur.controls?JSON.parse(JSON.stringify(cur.controls)):null,kit:cur.kit?JSON.parse(JSON.stringify(cur.kit)):null};
+    function setEnv(e){S.bg=e.bg;S.amb=e.amb;if(e.notes)cur.notes=e.notes;else delete cur.notes;if(e.wnotes)cur.wnotes=e.wnotes;else delete cur.wnotes;if(e.ctl)cur.controls=JSON.parse(JSON.stringify(e.ctl));else delete cur.controls;if(e.kit)cur.kit=JSON.parse(JSON.stringify(e.kit));else delete cur.kit;try{applyLook()}catch(_){}try{syncControls()}catch(_){}}
     undoPush({label:"update from file",bytes:0,
       undo:function(){
         addIds.forEach(function(id){var x=findObj(id);if(x)removeObj(x,true)});
@@ -7082,7 +7134,8 @@ PANES.sliders=function(){
 };
 PANES.notes=function(){
   var o=SEL&&!isCam(SEL)?SEL:null,lab=OBJS.filter(function(q){return q.label});
-  return '<p class="lbl">Project notes</p><textarea class="txt" data-nt="1" rows="7" maxlength="4000" aria-label="Project notes" placeholder="Venue facts, call notes, what is guessed. Shown as a Notes button in the walk-around.">'+esc((cur&&cur.notes)||"")+'</textarea>'+
+  return '<p class="lbl">Project notes (private)</p><textarea class="txt" data-nt="1" rows="7" maxlength="4000" aria-label="Project notes, private" placeholder="Venue facts, call notes, what is guessed. Kept in your scene file. Never put in the walk-around.">'+esc((cur&&cur.notes)||"")+'</textarea>'+
+   '<p class="lbl">Walk-around notes (shown to viewers)</p><textarea class="txt" data-nt="2" rows="4" maxlength="4000" aria-label="Walk-around notes, shown to viewers" placeholder="Anything you want people to read in the walk-around. Empty means no Notes button.">'+esc((cur&&cur.wnotes)||"")+'</textarea>'+
    '<p class="lbl">Label for the selected object</p>'+(o?'<input class="txt" type="text" data-lbl="1" maxlength="60" aria-label="Label" placeholder="Text shown above '+esc(o.name)+'" value="'+esc(o.label||"")+'">':'<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Pick an object in the Objects window to give it a label.</p>')+
    '<p class="upd" style="margin:6px 0;color:var(--mute);font-size:13px;line-height:1.5">Labels float over objects in the editor and in the walk-around. Turn them on or off under View, Labels. '+(lab.length?lab.length+' labelled: '+esc(lab.slice(0,8).map(function(q){return q.label}).join(", "))+(lab.length>8?", and more":""):"None yet.")+'</p>';
 };
@@ -7103,7 +7156,7 @@ PANES.measure=function(){
 $("popB").addEventListener("input",function(e){
   var el=e.target,d=el.dataset||{};
   if(d.ctl&&d.ctl!=="type"&&d.ctl!=="axis"){CTLD[d.ctl]=el.value;}
-  else if(d.nt&&cur){var v=el.value.slice(0,4000);if(v)cur.notes=v;else delete cur.notes;persistObjs()}
+  else if(d.nt&&cur){var v=el.value.slice(0,4000),nk=d.nt==="2"?"wnotes":"notes";if(v)cur[nk]=v;else delete cur[nk];persistObjs()}
   else if(d.lbl&&SEL){var t=el.value.slice(0,60);if(t.trim())SEL.label=t;else delete SEL.label;persistObjs();dirty=true}
 });
 $("popB").addEventListener("change",function(e){
@@ -7141,7 +7194,7 @@ $("popB").addEventListener("click",function(e){
 var PVHIDE={add:1,looks:1,colour:1,lens:1,fx:1,lighting:1,display:1},GROUPS0=GROUPS.map(function(g){return g.slice(0,2).concat([g[2].slice()],g.slice(3))});
 var PVONLY={sliders:1,notes:1,measure:1};
 /* V064: the Pre-viz rail, in the order you work: build the room, set up projectors and kit, write notes, make sliders, check the view, then save and export */
-var PVGROUPS=[["pvb","Build",["addshape","addlight","addcam"],ICON.add],["pvk","Projectors",["pvproj","pvkit","measure"],ICON.display],["pvn","Notes",["notes","pvjob"],ICON.file],["pvs","Sliders",["sliders"],ICON.orient],["pvv","View",["freeview","pvlabels","helpers"],ICON.objects],["pve","Export",["pvexport","file","capture","hist"],ICON.capture]];
+var PVGROUPS=[["pvb","Build",["addshape","addlight","addcam"],ICON.add],["pvk","Projectors",["pvproj","pvkit","measure"],ICON.display],["pvn","Notes",["notes","pvjob"],ICON.file],["pvs","Sliders",["sliders"],ICON.orient],["pvv","View",["freeview","pvroom","pvlabels","helpers"],ICON.objects],["pve","Export",["pvexport","file","capture","hist"],ICON.capture]];
 function pvTrim(on){
   var src=on?PVGROUPS:GROUPS0;
   GROUPS.length=0;
