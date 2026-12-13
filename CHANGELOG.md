@@ -1,6 +1,17 @@
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 
+## Version 067
+- New: **Add item** (Pre-viz, Build). 17 simple solid items: person, seated person, chair, bench, table, beanbag, stage, truss tower, false wall, screen, laptop desk, mixing desk, door, window, pillar, stairs, scale cube. Each has size and colour settings and is rebuilt in the walk-around.
+- New: **Row or grid tool.** Set the item, how many, how many per row and the gaps. Each one is numbered (Chair 1, Chair 2...) and still moves on its own. The Objects list folds them into one line.
+- New: **bodies and linked stands** for projectors, speakers, lights and cameras. Stand buttons: Automatic, Tripod, Ceiling mount, Wall mount, On the floor, None. A live line says what Automatic is using. The stand follows the object as you move it, and can be hidden. A pole length setting covers a ceiling mount with no room.
+- New: **light models** (par can, fresnel, LED panel, softbox, moving head, bulb).
+- New: **room colours.** Wall, floor and ceiling are set separately.
+- New: **windows and doors cut real holes in room walls.** Windows can have a blind or curtain with an Open slider (also in the walk-around).
+- New: **time of day.** Under Room light: switch on Simulate daylight, set the time and which way the sun comes from. Also a Time of day slider in the walk-around. It is a sun light only: it does not yet make window-shaped patches of light.
+- Changed: bodies and stands are drawn but do not cast shadows.
+- Changed: the walk-around toggle is now "Show stands" and covers every kind of object.
+
 ## Version 066
 - New: **projectors have a physical model** (body and lens) in the editor and in the walk-around. It turns and moves with the projector.
 - New: **stands.** Each projector has a Stand setting: Automatic (a tripod when it is off the floor, nothing on the floor), Tripod, Ceiling mount, None. A ceiling mount hangs from the room's ceiling if you have a room shape, otherwise from a pole whose length you set. A switch hides the stand. The walk-around has a Show projector stands switch. Saved in the scene file (mount, standVisible, poleLength).

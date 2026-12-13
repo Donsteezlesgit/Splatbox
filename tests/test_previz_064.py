@@ -15,7 +15,7 @@ async def run(br,site,fx):
     G=json.loads(await t.ev("JSON.stringify(GROUPS.map(function(g){return [g[1],g[2]]}))"))
     names=[g[0] for g in G]
     ok("six rail buttons in working order",names==["Build","Projectors","Notes","Sliders","View","Export"] and await t.ev("rail.children.length")==6,names)
-    want={"Build":["addshape","addlight","addcam"],"Projectors":["pvproj","pvkit","measure"],"Notes":["notes","pvjob"],"Sliders":["sliders"],"View":["freeview","pvroom","pvlabels","helpers"],"Export":["pvexport","file","capture","hist"]}
+    want={"Build":["additem","addshape","addlight","addcam"],"Projectors":["pvproj","pvkit","measure"],"Notes":["notes","pvjob"],"Sliders":["sliders"],"View":["freeview","pvroom","pvlabels","helpers"],"Export":["pvexport","file","capture","hist"]}
     ok("each group holds the right sections",all(dict(G)[k]==v for k,v in want.items()),G)
     # every section of every group opens and has content
     bad=[]
