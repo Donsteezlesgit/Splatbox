@@ -1,3 +1,9 @@
+## Version 068
+- Thin mats (under 4 cm) no longer count as a surface a projector stands on.
+- Scene lights and scene cameras no longer get a body or stand. A new switch ("real light/camera") adds them for real kit.
+- Walls and screens can be one-sided: see-through from behind, solid from the front.
+- Rooms can leave a wall out (scene file: openSides), so two rooms can join.
+
 # Splatbox changelog
 Newest first. Stable = the main link. Each version is also a git tag (v018 etc.) you can roll back to.
 

@@ -39,11 +39,15 @@ async def run(br,site,fx):
     # blinds
     await t.ev("(function(){var w=OBJS.filter(function(o){return o.prim&&o.prim.it==='window'})[0];w.prim.bl='curtain';w.prim.op=0.5;rebuildPrim(w);SEL=w;0})()"); await t.wait(300)
     # stands
-    await t.ev("(function(){var p=addProj();p.pos=[0,1.4,1.5];p.id='pa';var s=addSpk();s.id='sa';s.pos=[3.7,1.8,-1];s.R=rFromEuler(0,90,0);var l=addLight('spot');l.id='la';l.pos=[-3,1.8,-2];var l2=addLight('spot');l2.id='lb';l2.pos=[0,2.9,-1];var tb=addItem('table',[2,0.38,1],true);var l3=addLight('point');l3.id='lc';l3.pos=[2,0.9,1];addCamera();var c=ACAM;c.id='ca';c.pos=[-3,1.5,2];0})()"); await t.wait(500)
+    await t.ev("(function(){var p=addProj();p.pos=[0,1.4,1.5];p.id='pa';var s=addSpk();s.id='sa';s.pos=[3.7,1.8,-1];s.R=rFromEuler(0,90,0);var l=addLight('spot');l.id='la';l.pos=[-3,1.8,-2];var l2=addLight('spot');l2.id='lb';l2.pos=[0,2.9,-1];var tb=addItem('table',[2,0.38,1],true);var l3=addLight('point');l3.id='lc';l3.pos=[2,0.9,1];addCamera();var c=ACAM;c.id='ca';c.pos=[-3,1.5,2];['la','lb','lc','ca'].forEach(function(i){findObj(i).real=true});0})()"); await t.wait(500)
     ok("automatic picks tripod, wall mount, ceiling mount and no stand on an object",await t.ev("['pa','sa','la','lb','lc'].map(function(i){return standFor(findObj(i)).mode}).join()")=="tripod,wall,tripod,ceiling,tripod" or await t.ev("['pa','sa','la','lb'].map(function(i){return standFor(findObj(i)).mode}).join()")=="tripod,wall,tripod,ceiling",await t.ev("['pa','sa','la','lb','lc'].map(function(i){return standFor(findObj(i)).mode}).join()"))
     ok("a light on a table gets no stand",await t.ev("(function(){var o=findObj('lc');o.pos=[2,0.76+0.06,1];var m=standFor(o).mode;return m})()") in ("object","floor"))
     ok("every kind has a model mesh",await t.ev("['pa','sa','la','lb','lc','ca'].every(function(i){var q=objModelObj(findObj(i));return q&&q.mesh&&q.mesh.vbo})"))
     ok("moving the speaker rebuilds its model",await t.ev("(function(){var o=findObj('sa'),a=objModelObj(o);o.pos[1]+=0.3;var b=objModelObj(o);o.pos[1]-=0.3;return a!==b})()"))
+    ok("a plain scene light or camera gets no body or stand",await t.ev("(function(){var l=addLight('spot');l.pos=[0,2.8,0];addCamera();var c=ACAM;c.pos=[1,1.5,1];var r=[standFor(l),standFor(c),objModelObj(l),objModelObj(c)];l.real=undefined;return r.every(function(x){return x===null})})()"))
+    ok("one-sided wall keeps only its front face",await t.ev("(function(){var a=itemGeo({it:'wall',w:3,h:2.4,d:0.15}).I.length,b=itemGeo({it:'wall',w:3,h:2.4,d:0.15,ss:true}).I.length;return b>0&&b<a})()"))
+    ok("one-sided is saved and reloaded",await t.ev("(function(){var w=addItem('wall',[0,1,0],true);w.prim.ss=true;rebuildPrim(w);w.id='ow';var j=sceneJSON();return j.objects.filter(function(o){return o.id==='ow'})[0].oneSided===true})()"))
+    ok("room open sides leave out that wall",await t.ev("(function(){var a=roomGeo({w:4,h:3,d:4,color:'#888888'}).I.length,b=roomGeo({w:4,h:3,d:4,color:'#888888',open:['nx']}).I.length;return b===a-6})()"))
     # override buttons
     await t.ev("SEL=findObj('la');openTool('lightobj',true);0"); await t.wait(300)
     ok("six stand buttons, a hide button and a live label are in the light panel",await t.ev("document.querySelectorAll('#popB [data-act=stMode]').length")==6 and await t.ev("!!$('popB').querySelector('[data-act=stVis]')&&!!$('stNow')"))
@@ -57,6 +61,7 @@ async def run(br,site,fx):
     # save / load round trip
     j=json.loads(await t.ev("JSON.stringify(sceneJSON())"))
     byid={o["id"]:o for o in j["objects"]}
+    ok("physical flag is saved",byid["la"].get("physical")==True and byid["ca"].get("physical")==True and byid["ow"].get("oneSided")==True)
     ok("scene file carries stand and model",byid["la"].get("mount")=="ceiling" and byid["la"].get("standVisible")==False and byid["lb"].get("model")=="softbox" and abs(byid["lb"].get("poleLength",0)-2.2)<0.01,{k:byid[k] for k in ("la","lb")})
     ok("scene file carries items, blinds and room colours",any(o.get("type")=="item" and o.get("item")=="window" and o.get("blind")=="curtain" for o in j["objects"]) and any(o.get("floorColour")=="#8a6a4a" for o in j["objects"]),[o.get("type") for o in j["objects"]])
     await t.ev("S.todOn=true;S.tod=16;S.todDir=270;0")
